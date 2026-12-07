@@ -211,7 +211,7 @@ def test_deferred_is_not_recorded_as_a_failed_call_by_the_gateway(calls, monkeyp
     db = FakeSession()
     with pytest.raises(Deferred):
         AIGateway(provider=ClaudeClient()).structured_sync(
-            db, "notice_extraction_agent", ctx=CTX, user_prompt="x", input_schema={"type": "object"}
+            db, "notice_email_triage_agent", ctx=CTX, user_prompt="x", input_schema={"type": "object"}
         )
     assert db.rows == [] and fake.streamed == []
 
@@ -223,7 +223,7 @@ def test_an_ordinary_refusal_is_still_recorded_by_the_gateway(calls, monkeypatch
     db = FakeSession()
     with pytest.raises(RuntimeError, match="ceiling reached"):
         AIGateway(provider=ClaudeClient()).structured_sync(
-            db, "notice_extraction_agent", ctx=CTX, user_prompt="x", input_schema={"type": "object"}
+            db, "notice_email_triage_agent", ctx=CTX, user_prompt="x", input_schema={"type": "object"}
         )
     [row] = db.rows
     assert row.status == "failed" and row.error_class == "RuntimeError"

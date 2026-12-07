@@ -9,7 +9,7 @@ other contracts and the entity list was three hard-coded names.
 later instead of replacing them.
 """
 
-from sqlalchemy import Boolean, Column, Index, String, Text, func
+from sqlalchemy import JSON, Boolean, Column, Index, String, Text, func, text
 
 from app.core.database import (
     ActorTrackedMixin,
@@ -29,6 +29,8 @@ class LegalEntity(TableNameMixin, IdMixin, OrgScopedMixin, ActorTrackedMixin, Ti
     active = Column(Boolean, nullable=False, default=True)
     source = Column(String(40), nullable=False, default="aegis")  # aegis | an external system's name
     external_ref = Column(String(120), nullable=True)
+    # Other names we are sued or served under; used to match court parties.
+    aliases = Column(JSON, nullable=False, default=list, server_default=text("'[]'"))
 
     __table_args__ = (
         Index("uq_legal_entity_org_name", "org_id", func.lower(name), unique=True),

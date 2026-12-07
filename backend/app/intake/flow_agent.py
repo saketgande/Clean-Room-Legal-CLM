@@ -43,7 +43,11 @@ def flow_catalog(db: Session, org_id: str) -> list[dict]:
         select(Workflow).where(Workflow.org_id == org_id, Workflow.enabled.is_(True)).order_by(Workflow.eval_order.asc())
     ).all()
     out = []
+    from app.workflows.service import is_notice_flow
+
     for f in flows:
+        if is_notice_flow(f.criteria):
+            continue  # notices track their own steps; a request is never suggested one
         steps = [s.get("name") or s.get("type") for s in (f.steps or [])]
         out.append({
             "id": f.id, "name": f.name, "description": f.description or "",

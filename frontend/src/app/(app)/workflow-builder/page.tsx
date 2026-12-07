@@ -5,7 +5,7 @@
 // full-screen designer (/workflow-builder/[id]). Admin-only: workflow definitions are a privileged
 // configuration surface.
 
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -199,8 +199,10 @@ export default function WorkflowBuilderPage() {
             </div>
 
             <div className="wfgroups" key={`${filter}-${q}`}>
-              {groups.filter((g) => !narrowed || g.flows.length).map((g, gi) => (
-                <section key={g.key} className="wfgrp" style={{ animationDelay: `${Math.min(gi, 6) * 70}ms` }}>
+              {groups.filter((g) => !narrowed || g.flows.length).map((g, gi, shown) => (
+                <Fragment key={g.key}>
+                {g.form === "notice" && shown.findIndex((x) => x.form === "notice") === gi && <h3 className="wfgh" style={{ margin: "10px 0 0" }}>Notices</h3>}
+                <section className="wfgrp" style={{ animationDelay: `${Math.min(gi, 6) * 70}ms` }}>
                   <div className="wfgh">
                     <span className={`wfgic${g.all.length ? "" : " empty"}`}><GitBranch size={15} /></span>
                     <h2>{g.label}</h2>
@@ -218,6 +220,7 @@ export default function WorkflowBuilderPage() {
                     </button>
                   )}
                 </section>
+                </Fragment>
               ))}
               {untypedShown.length > 0 && (
                 <section className="wfgrp">

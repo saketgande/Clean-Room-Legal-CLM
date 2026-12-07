@@ -77,6 +77,8 @@ import type {
   AuthorityGrantResponse,
 } from "@/lib/types";
 import { PartiesRegisterTab } from "./_parties-register";
+import { NoticeRoutingTab } from "./_notice-routing";
+import { CourtDataTab } from "./_court-data";
 
 // Owner-routing vocabulary — shared with the triage (matter categories) and the
 // intake form (departments / business units). A team is tagged with the matter
@@ -116,6 +118,13 @@ const NAV: NavGroup[] = [
     ],
   },
   {
+    title: "Notices",
+    items: [
+      { id: "notice-routing", label: "Notice routing", hint: "Who owns notices and the categories", icon: Scale },
+      { id: "court-data", label: "Court data", hint: "Court sync, spend and provider", icon: Scale },
+    ],
+  },
+  {
     title: "System",
     items: [
       { id: "settings", label: "Settings", hint: "Organization-level values", icon: SettingsIcon },
@@ -148,6 +157,8 @@ export default function AdminPage() {
       {tab === "roles" && <RolesTab />}
       {tab === "teams" && <TeamsTab />}
       {tab === "parties" && <PartiesRegisterTab />}
+      {tab === "notice-routing" && <NoticeRoutingTab />}
+      {tab === "court-data" && <CourtDataTab />}
       {tab === "walls" && <EthicalWallsTab />}
       {tab === "authority" && <AuthorityTab />}
       {tab === "settings" && <SettingsTab />}
@@ -1631,8 +1642,8 @@ function TeamModal({ team, users, teams, onClose, onSaved }: {
   const [departments, setDepartments] = useState<string[]>(team?.departments ?? []);
   const [overflow, setOverflow] = useState(team?.overflow_team_id ?? "");
   const [defaultIntake, setDefaultIntake] = useState(!!team?.is_default_intake);
-  const [members, setMembers] = useState<{ user_id: string; capacity: number }[]>(
-    (team?.members ?? []).map((m) => ({ user_id: m.user_id, capacity: m.capacity })),
+  const [members, setMembers] = useState<{ user_id: string; capacity: number; is_lead?: boolean }[]>(
+    (team?.members ?? []).map((m) => ({ user_id: m.user_id, capacity: m.capacity, is_lead: m.is_lead ?? false })),
   );
 
   const toggle = (list: string[], set: (v: string[]) => void, v: string) =>

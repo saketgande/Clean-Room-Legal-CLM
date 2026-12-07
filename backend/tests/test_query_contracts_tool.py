@@ -448,7 +448,9 @@ def test_capped_tools_say_how_many_there_are_beyond_what_they_show(world, db, mo
     attention = run._my_attention_items(db, payload=AttentionItemsInput(window_days=7), user=world.owner)
     from app.notices.service import NoticesService
 
-    monkeypatch.setattr(NoticesService, "list_notices", lambda self, **kw: [{"id": i} for i in range(30)])
+    monkeypatch.setattr(NoticesService, "list_notices", lambda self, user, params: SimpleNamespace(
+        items=[SimpleNamespace(id=str(i), ref=f"N-{i}", subject="s", status="open", owner=None,
+                               next_deadline=None, court=None) for i in range(30)], total=30))
     notices = run._list_notices(db, payload=ListNoticesInput(), user=world.owner)
 
     assert (found["found"], len(found["matches"]), found["total"]) == (8, 8, 12)

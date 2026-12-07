@@ -44,6 +44,9 @@
   /* SEMANTICS — solid (text/icon/border, AA on white) + subtle (badge/banner bg) */
   --color-success: 28 122 84;       /* #1C7A54 */
   --color-success-subtle: 231 243 236;
+  --color-us: 164 62 0;            /* #A3410F */
+  --color-us-subtle: 255 240 228;   /* #FDEEE6 */
+  --color-us-series: 235 104 52;    /* #EB6834 chart fill */
   --color-warning: 169 114 15;      /* #A9720F */
   --color-warning-subtle: 251 240 221;
   --color-danger: 178 58 48;        /* #B23A30 */
@@ -99,6 +102,9 @@
   /* semantics: +~15% L, −~10% S */
   --color-success: 66 200 140;
   --color-success-subtle: 20 38 30;
+  --color-us: 255 159 80;          /* #F0A37E */
+  --color-us-subtle: 52 32 14;      /* #2E1D14 */
+  --color-us-series: 217 89 38;     /* #D95926 */
   --color-warning: 226 168 84;
   --color-warning-subtle: 43 33 20;
   --color-danger: 232 122 112;

@@ -127,6 +127,27 @@ class GmailSyncService:
         return self.ingest._ingest_attachment(requester=requester, request_id=request_id,
                                               filename=filename, mime_type=mime_type, content=content)
 
+    def _file_if_legal_notice(self, org_id, from_email, subject, body, msg, external_message_id,
+                              attachments, filed) -> bool:
+        from app.notices import mail
+
+        if mail.already_filed(self.db, org_id, external_message_id):
+            return True
+        try:
+            if not mail.is_legal_notice(self.db, org_id, subject, body, [a[0] for a in attachments]):
+                return False
+            sent = email.utils.parsedate_to_datetime(msg.get("Date")) if msg.get("Date") else None
+            out = mail.file_email_as_notice(
+                self.db, org_id=org_id, from_email=from_email, subject=subject, body=body,
+                received_at=sent, external_message_id=external_message_id, attachments=attachments,
+            )
+        except Exception:
+            logger.warning("filing %s as a notice failed; using intake", external_message_id, exc_info=True)
+            self.db.rollback()
+            return False
+        filed.append({**out, "notice": True})
+        return True
+
     def sync_gmail_inbox(self) -> dict:
         db = self.db
         if not settings.intake_gmail_address or not settings.intake_gmail_app_password:
@@ -249,6 +270,10 @@ class GmailSyncService:
                     # personal mail, receipts…) is left in the inbox, untouched.
                     if not email_triage_agent.is_clm_related(db, requester.org_id, subject, body, [a[0] for a in attachments]):
                         skipped.append({"uid": uid.decode(), "subject": subject, "reason": "not CLM-related"})
+                        continue
+
+                    if self._file_if_legal_notice(requester.org_id, from_email, subject, body,
+                                                  msg, external_message_id, attachments, filed):
                         continue
 
                     out = self.ingest.ingest_message(

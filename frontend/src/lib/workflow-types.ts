@@ -4,9 +4,32 @@
  * gets a workflow of its type whose conditions all hold — see select_flow in
  * backend/app/workflows/service.py, which this mirrors for display.
  */
-import type { RequestFormDef, Workflow, WorkflowCondition } from "@/lib/types";
+import type { NoticeCategory, NoticeStepKey, RequestFormDef, Workflow, WorkflowCondition } from "@/lib/types";
 
 export interface TypeOption { key: string; label: string; short: string; form: string; agreement_type: string | null }
+
+/** Notice workflows are chosen by who raised the notice (and its category), not by a request form. */
+export const NOTICE_TYPES: TypeOption[] = [
+  { key: "notice::them", label: "Notice · filed against us", short: "notice (against us)", form: "notice", agreement_type: "them" },
+  { key: "notice::us", label: "Notice · filed by us", short: "notice (by us)", form: "notice", agreement_type: "us" },
+];
+
+export const isNoticeFlow = (w: Pick<Workflow, "criteria"> | null | undefined): boolean =>
+  !!w?.criteria?.used_for?.some((u) => u.form === "notice");
+
+/** What each system step of a notice workflow waits for ("Completes when"). */
+export const NOTICE_STEP_LABEL: Record<NoticeStepKey, string> = {
+  received: "The notice is received",
+  ai_read: "Aegis has read the document",
+  check_details: "The details are checked",
+  assign: "An owner is assigned",
+  acknowledge: "The owner acknowledges it",
+  paper_notice: "Paper notice attached",
+  notice_sent: "The notice is sent",
+  response_recorded: "A response is recorded",
+  hearings: "The court case is disposed",
+  close: "The notice is closed",
+};
 
 export function typeOptions(forms: RequestFormDef[] | undefined): TypeOption[] {
   const out: TypeOption[] = [];
@@ -18,7 +41,7 @@ export function typeOptions(forms: RequestFormDef[] | undefined): TypeOption[] {
       out.push({ key: `${f.key}::`, label: f.name, short: f.name, form: f.key, agreement_type: null });
     }
   }
-  return out;
+  return [...out, ...NOTICE_TYPES];
 }
 
 export const typeKey = (w: Pick<Workflow, "criteria">): string | null => {
@@ -30,11 +53,17 @@ export const typeKey = (w: Pick<Workflow, "criteria">): string | null => {
 export const pinnedRequestTypes = (w: Pick<Workflow, "criteria"> | null | undefined): string[] =>
   (w?.criteria.used_for ?? []).flatMap((u) => (!u.form && u.type_label ? [u.type_label] : []));
 
-export interface Question { field: string; label: string; amount: boolean; date?: boolean; options: string[] }
+export interface Question { field: string; label: string; amount: boolean; date?: boolean; options: string[]; optionLabels?: Record<string, string> }
 
 /** What a workflow of this type may be conditioned on: the choices and the
  * money figure its form asks — for New agreement, only for that kind. */
-export function questionsFor(forms: RequestFormDef[] | undefined, form: string, kind: string | null): Question[] {
+export function questionsFor(forms: RequestFormDef[] | undefined, form: string, kind: string | null, categories?: NoticeCategory[]): Question[] {
+  if (form === "notice") {
+    const cats = (categories ?? []).filter((c) => c.active);
+    return cats.length
+      ? [{ field: "category", label: "Notice category", amount: false, options: cats.map((c) => c.key), optionLabels: Object.fromEntries(cats.map((c) => [c.key, c.name])) }]
+      : [];
+  }
   const def = forms?.find((f) => f.key === form);
   if (!def) return [];
   const askedFor = (rules: RequestFormDef["fields"][number]["show"]) =>

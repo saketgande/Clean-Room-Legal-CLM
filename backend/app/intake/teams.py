@@ -14,7 +14,7 @@ so two concurrent creates routing to A and B can't deadlock.
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from fastapi import HTTPException
@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 from app.auth.models import User
 from app.core.audit import write_audit_log
 from app.core.database import utcnow
+from app.core.enums import UserStatus
 from app.intake.constants import OPEN_STATUSES
 from app.intake.models import (
     IntakeRequest,
@@ -116,7 +117,9 @@ class TeamService:
         ).all())
 
     def _uses(self, t: IntakeTeam) -> list[dict]:
-        """Where the team is used: default intake, and each workflow step naming it."""
+        """Where the team is used: default intake, each workflow step naming it, and
+        each notice routing rule (a rule's team is RESTRICT: deleting it would orphan the rule)."""
+        from app.notices.models import NoticeRoutingRule
         from app.workflows.models import Workflow
 
         db = self.db
@@ -126,6 +129,9 @@ class TeamService:
                 if ((st or {}).get("config") or {}).get("team_id") == t.id:
                     out.append({"where": f"{wf.name} · {st.get('name') or 'step'}", "kind": st.get("type"),
                                 "stage": st.get("stage")})
+        for rule in db.scalars(select(NoticeRoutingRule).where(NoticeRoutingRule.org_id == t.org_id,
+                                                               NoticeRoutingRule.team_id == t.id)).all():
+            out.append({"where": f"Notice routing · {rule.name}", "kind": "notice_routing"})
         return out
 
     # --- balancer --------------------------------------------------------------
@@ -145,9 +151,24 @@ class TeamService:
             cur = t.overflow_team_id
         return chain
 
-    def pick_from_pool(self, *, team_id: str, exclude_user_id: str | None = None) -> PoolPick | None:
+    def team_lead_user_id(self, *, team_id: str) -> str | None:
+        """The team's lead: the active lead member whose user is active, else None."""
+        return self.db.scalar(
+            select(IntakeTeamMember.user_id)
+            .join(User, User.id == IntakeTeamMember.user_id)
+            .where(IntakeTeamMember.team_id == team_id, IntakeTeamMember.is_lead.is_(True),
+                   IntakeTeamMember.active.is_(True), User.status == UserStatus.ACTIVE)
+        )
+
+    def pick_from_pool(
+        self, *, team_id: str, exclude_user_id: str | None = None, strategy: str | None = None,
+        extra_load: Mapping[str, int] | None = None, active_users_only: bool = False,
+    ) -> PoolPick | None:
         """The member who takes the next item. ``exclude_user_id`` keeps a person
-        from being handed their own request to own."""
+        from being handed their own request to own. ``strategy`` overrides the team's,
+        ``extra_load`` adds other work (e.g. open notices) to each member's count, and
+        ``active_users_only`` skips members whose user is not active. Defaults keep
+        Legal Intake exactly as it was."""
         db = self.db
         chain = self._resolve_chain(team_id)
         if not chain:
@@ -174,6 +195,13 @@ class TeamService:
                 .group_by(IntakeRequest.assigned_to_user_id)
             ).all()
         )
+        for uid, n in (extra_load or {}).items():
+            if uid in user_ids:
+                counts[uid] = counts.get(uid, 0) + n
+        if active_users_only:
+            live = set(db.scalars(select(User.id).where(User.id.in_(user_ids),
+                                                        User.status == UserStatus.ACTIVE)).all())
+            members = [m for m in members if m.user_id in live]
         by_team: dict[str, list[IntakeTeamMember]] = {}
         for m in members:
             by_team.setdefault(m.team_id, []).append(m)
@@ -192,7 +220,7 @@ class TeamService:
             def key(m: IntakeTeamMember, t=t, counts=counts):
                 never = m.last_assigned_at is None
                 la = m.last_assigned_at or utcnow()
-                if t.strategy == "round_robin":
+                if (strategy or t.strategy) == "round_robin":
                     return (0 if never else 1, la, m.user_id)
                 return (counts.get(m.user_id, 0), 0 if never else 1, la, m.user_id)
 
@@ -234,7 +262,7 @@ class TeamService:
             "departments": t.departments or [],
             "members": [
                 {"id": m.id, "user_id": m.user_id, "name": self._label(m.user_id) or m.user_id,
-                 "capacity": m.capacity, "active": m.active, "open_count": counts.get(m.user_id, 0),
+                 "capacity": m.capacity, "active": m.active, "is_lead": bool(m.is_lead), "open_count": counts.get(m.user_id, 0),
                  "approve_limit": limits.get(m.user_id)}
                 for m in sorted(t.members, key=lambda m: m.id)
             ],
@@ -284,6 +312,13 @@ class TeamService:
         existing_by_user = {m.user_id: m for m in t.members}
         keep: list[IntakeTeamMember] = []
         seen: set[str] = set()
+        if sum(1 for m in members if m.is_lead) > 1:
+            raise HTTPException(422, "A team can have only one lead")
+        if any(m.is_lead is not None for m in members):
+            # Clear the old lead first: the partial unique index is checked row by row.
+            for row in t.members:
+                row.is_lead = False
+            db.flush()
         for m in members:
             if m.user_id in seen:
                 continue
@@ -296,9 +331,11 @@ class TeamService:
             if row is not None:
                 row.capacity = capacity
                 row.active = m.active
+                if m.is_lead is not None:
+                    row.is_lead = m.is_lead
             else:
-                row = IntakeTeamMember(org_id=org_id, user_id=m.user_id,
-                                       capacity=capacity, active=m.active)
+                row = IntakeTeamMember(org_id=org_id, user_id=m.user_id, capacity=capacity,
+                                       active=m.active, is_lead=bool(m.is_lead))
             keep.append(row)
         t.members = keep
 
@@ -391,6 +428,10 @@ def _label(db: Session, uid: str | None) -> str | None:
 
 def ensure_default_teams(db: Session, *, org_id: str, actor_user_id: str | None = None) -> list[IntakeTeam]:
     return TeamService(db).ensure_default_teams(org_id=org_id, actor_user_id=actor_user_id)
+
+
+def team_lead_user_id(db: Session, *, team_id: str) -> str | None:
+    return TeamService(db).team_lead_user_id(team_id=team_id)
 
 
 def default_intake_team(db: Session, *, org_id: str) -> IntakeTeam | None:

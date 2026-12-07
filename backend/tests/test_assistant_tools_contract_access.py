@@ -17,8 +17,6 @@ from app.ai.tool_registry import (
 )
 from app.contracts.models import Contract
 from app.core.enums import ObligationStatus
-from app.notices import service as notices_service
-from app.notices.models import Notice
 from app.notices.service import NoticesService
 from app.obligations import service as obligations_service
 from app.obligations.models import Obligation
@@ -73,10 +71,6 @@ def _obligation(**kw):
                       due_date=date(2026, 3, 10), status=ObligationStatus.OPEN, **kw)
 
 
-def _notice(contract_id):
-    return Notice(id="n-1", org_id="org-1", contract_id=contract_id, subject="Breach notice")
-
-
 # --- obligations -------------------------------------------------------------
 
 def test_complete_obligation_tool_refuses_walled_contract(monkeypatch):
@@ -129,55 +123,52 @@ def test_list_renewals_tool_uses_contract_access_filter(monkeypatch):
 
 
 # --- notices -----------------------------------------------------------------
+# Visibility lives in NoticesService (404 for a notice the user may not see); the tools
+# must pass the user through, never bypass the service.
 
-def test_notice_on_walled_contract_is_not_found(monkeypatch):
-    """A notice linked to a walled contract still readable / draftable by id (page and chat)."""
-    monkeypatch.setattr(notices_service, "is_sealed_off", lambda db, **kw: True)
-    db = FakeDB(_notice("c-walled"))
+def _brief_row():
+    return SimpleNamespace(
+        id="n-1", ref="NTC-1", subject="Breach notice", status="open", owner=SimpleNamespace(name="Asha"),
+        next_deadline=SimpleNamespace(due_date=date(2026, 12, 1), source_label="Stated in the notice",
+                                      days_to_due=1, needs_confirmation=False),
+        court=SimpleNamespace(status="Pending"))
+
+
+def test_read_notice_not_visible_is_404(monkeypatch):
+    """Chat is not a side door: an invisible notice stays a 404 through the tool."""
+    def _hidden(self, user, notice_id):
+        raise HTTPException(404, "Notice not found")
+
+    monkeypatch.setattr(NoticesService, "get_detail", _hidden)
     with pytest.raises(HTTPException) as exc:
-        tr.tool_runtime._read_notice(db, payload=NoticeRef(notice_id="n-1"), user=USER)
-    assert exc.value.status_code == 404 and exc.value.detail == "Notice not found"
-    with pytest.raises(HTTPException) as exc:
-        NoticesService(db).draft_response(actor=USER, notice_id="n-1")
-    assert exc.value.detail == "Notice not found"
+        tr.tool_runtime._read_notice(FakeDB(), payload=NoticeRef(notice_id="n-1"), user=USER)
+    assert exc.value.status_code == 404
 
 
-def test_notice_without_contract_needs_only_the_org(monkeypatch):
-    """Over-tightening: a notice with no contract must stay visible to the org."""
-    monkeypatch.setattr(notices_service, "is_sealed_off", lambda db, **kw: True)
-    monkeypatch.setattr(NoticesService, "serialize", lambda self, n, **kw: n)
-    notice = _notice(None)
-    assert NoticesService(FakeDB(notice)).get_notice(user=USER, notice_id="n-1") is notice
+def test_list_notices_goes_through_the_service_with_the_user(monkeypatch):
+    seen = {}
+
+    def _list(self, user, params):
+        seen["user"], seen["params"] = user, params
+        return SimpleNamespace(items=[_brief_row()], total=1)
+
+    monkeypatch.setattr(NoticesService, "list_notices", _list)
+    monkeypatch.setattr(tr, "_case_facts", lambda db, ids: {})  # the case facts are tested against a real DB
+    out = tr.tool_runtime._list_notices(FakeDB(), payload=ListNoticesInput(overdue_only=True), user=USER)
+    assert seen["user"] is USER and seen["params"].deadline_to is not None
+    row = out["notices"][0]
+    assert (out["total"], row["ref"], row["owner"], row["court_status"]) == (1, "NTC-1", "Asha", "Pending")
+    assert row["next_deadline"]["source"] == "Stated in the notice"
 
 
-def test_list_notices_filters_by_contract_access(monkeypatch):
-    """The notice register (page and chat) listing notices on walled contracts."""
-    monkeypatch.setattr(notices_service, "sealed_off_filter", lambda user: Contract.id == "sentinel-gate")
-    db = FakeDB()
-    tr.tool_runtime._list_notices(db, payload=ListNoticesInput(), user=USER)
-    sql = _sql(db.statements[0])
-    assert "sentinel-gate" in sql and "contract_id IS NULL" in sql
+def test_list_notices_unknown_status_is_a_plain_answer():
+    out = tr.tool_runtime._list_notices(FakeDB(), payload=ListNoticesInput(status="bogus"), user=USER)
+    assert out["total"] == 0 and "bogus" in out["note"]
 
 
-def test_a_notice_is_kept_from_legal_staff_only_by_a_wall_not_by_ownership(monkeypatch):
-    """Legal staff work every notice. Inheriting the contract's ownership rule hid a notice from
-    the reviewer assigned to it whenever they did not own the contract; only a deny-override (an
-    ethical wall, or clearance) may hide it."""
-    monkeypatch.setattr(notices_service, "is_sealed_off", lambda db, **kw: False)
-    monkeypatch.setattr(NoticesService, "serialize", lambda self, n, **kw: n)
-    notice = _notice("c-owned-by-someone-else")
-    assert NoticesService(FakeDB(notice)).get_notice(user=USER, notice_id="n-1") is notice
+def test_notice_tools_use_the_notice_permission_and_create_is_gone():
+    from app.ai.tool_registry import tool_registry
 
-
-def test_a_notice_cannot_be_linked_to_a_contract_the_filer_is_walled_from(monkeypatch):
-    """Reads were walled but writes were not: create/update could link a notice to a walled
-    contract (revealing it exists) and the filer then got 404 on their own notice."""
-    monkeypatch.setattr(notices_service, "is_sealed_off", lambda db, **kw: True)
-
-    class _DB:
-        def scalar(self, _stmt):
-            return Contract(id="c-walled", org_id=USER.org_id)
-
-    with pytest.raises(HTTPException) as exc:
-        NoticesService(_DB())._validate_contract(USER, "c-walled")
-    assert exc.value.status_code == 404 and exc.value.detail == "Contract not found"
+    for name in ("list_notices", "read_notice", "draft_notice_response"):
+        assert tool_registry.get(name).required_permission == "notice:assigned"
+    assert "create_notice" not in {s.name for s in tool_registry.all()}

@@ -1,217 +1,169 @@
-/* Shared between the register list and the notice detail page, so a status
-   colour or a deadline phrase can't drift between the two views. */
+/* Shared by the register, the notice page and the admin screens, so a status
+   colour or a wording can't drift between views. Dates are counted by the
+   server only (POST /notices/deadline-preview); nothing here counts a deadline. */
 
-import type { Notice, NoticeDeadlineFacts, NoticeDeadlinePosture, NoticeStatus } from "@/lib/types";
+import type {
+  CourtMatchMethod, CourtMatchState, CourtSyncState, NamedRef, NoticeAction, NoticeCheckKey,
+  NoticeClosureReason, NoticeDeadlineKind, NoticeDeadlineSummary, NoticeReceivedVia, NoticeReviewState,
+  NoticeStatus, NoticeTab, NoticePriority, CourtLevel, NoticeRaisedBy, NoticeRow, NoticeDetail,
+  CaseIdentificationClass, IdentifiedCase,
+} from "@/lib/types";
 
-export const NOTICE_TYPES = [
-  { value: "demand", label: "Demand" },
-  { value: "cease_and_desist", label: "Cease and desist" },
-  { value: "breach", label: "Breach" },
-  { value: "termination", label: "Termination" },
-  { value: "statutory", label: "Statutory" },
-  { value: "recovery", label: "Recovery" },
-  { value: "infringement", label: "Infringement" },
-  { value: "other", label: "Other" },
-];
+export type Tone = "slate" | "blue" | "green" | "amber" | "red" | "violet";
 
-export const typeLabel = (v: string) =>
-  NOTICE_TYPES.find((t) => t.value === v)?.label ?? v;
-
-type Tone = "slate" | "blue" | "green" | "amber" | "red" | "violet";
-
+export const STATUS_LABEL: Record<NoticeStatus, string> = {
+  draft: "Draft", open: "Open", acknowledged: "Acknowledged", responded: "Responded",
+  escalated: "Escalated", closed: "Closed",
+};
 export const STATUS_TONE: Record<NoticeStatus, Tone> = {
-  draft: "slate",
-  open: "blue",
-  responded: "green",
-  escalated: "red",
-  closed: "slate",
+  draft: "slate", open: "blue", acknowledged: "violet", responded: "green", escalated: "red", closed: "slate",
 };
 
-export const POSTURE_TONE: Record<NoticeDeadlinePosture, Tone> = {
-  none: "slate",
-  needs_date: "amber",
-  on_track: "green",
-  at_risk: "amber",
-  overdue: "red",
-  met: "green",
+export const CLOSURE_LABEL: Record<NoticeClosureReason, string> = {
+  closed: "Closed", not_ours: "Not ours", moved_to_intake: "Moved to intake", decided: "Decided in court",
 };
 
-export const REMINDER_LABEL: Record<"t7" | "t3" | "due" | "overdue", string> = {
-  t7: "A week out",
-  t3: "Due soon",
-  due: "Due today",
-  overdue: "Deadline missed",
+export const PRIORITY_TONE: Record<NoticePriority, Tone> = { Critical: "red", High: "amber", Medium: "blue", Low: "slate" };
+
+export const TAB_LABEL: Record<NoticeTab, string> = {
+  open: "Open", needs_review: "Needs review", confirm_match: "Confirm match", closed: "Closed", all: "All",
+  mine: "My cases", to_check: "To check",
 };
 
-/** Deadline as a human phrase. The raw date is useless at a glance; "3 days
- *  left" / "10 days overdue" is what a lawyer actually scans for. */
-export function deadlineLabel(n: Notice): string {
-  if (!n.response_due_date) return n.deadline_posture === "needs_date" ? "Needs a date" : "No deadline";
-  const d = n.days_to_due;
-  if (n.deadline_posture === "met") return n.responded_at ? "Answered" : "Closed";
-  if (d === null) return n.response_due_date;
-  if (d < 0) return `${Math.abs(d)} day${Math.abs(d) === 1 ? "" : "s"} overdue`;
-  if (d === 0) return "Due today";
-  return `${d} day${d === 1 ? "" : "s"} left`;
+export const REVIEW_STATE_LABEL: Record<NoticeReviewState, string> = {
+  reading: "Reading", matching: "Matching", needs_review: "Needs review", passed: "Checks passed",
+  reviewed: "Reviewed", not_applicable: "Not applicable",
+};
+export const REVIEW_STATE_TONE: Record<NoticeReviewState, Tone> = {
+  reading: "slate", matching: "slate", needs_review: "amber", passed: "green", reviewed: "green", not_applicable: "slate",
+};
+
+export const CHECK_LABEL: Record<NoticeCheckKey, string> = {
+  reading: "Document read", entity: "Legal entity", category: "Category", deadline: "Deadline", court_case: "Court case",
+};
+
+export const RECEIVED_VIA_LABEL: Record<NoticeReceivedVia, string> = {
+  courier: "Courier", process_server: "Process server", post: "Post", email: "Email", hand: "By hand", other: "Other",
+};
+
+export const COURT_LEVEL_LABEL: Record<CourtLevel, string> = {
+  SC: "Supreme Court", HC: "High Court", DC: "District Court", TRIBUNAL: "Tribunal",
+};
+
+export const DEADLINE_KIND_LABEL: Record<NoticeDeadlineKind, string> = {
+  notice: "Notice deadline", hearing: "Hearing", order: "Court order", person: "Set by a person",
+};
+
+export const SYNC_LABEL: Record<CourtSyncState, string> = {
+  not_verified: "Not verified", ok: "Up to date", stale: "Out of date", failing: "Failing",
+};
+export const SYNC_TONE: Record<CourtSyncState, Tone> = {
+  not_verified: "slate", ok: "green", stale: "amber", failing: "red",
+};
+
+export const MATCH_STATE_LABEL: Record<CourtMatchState, string> = {
+  none: "No case", queued: "Looking for the case", waiting_refresh: "Waiting for the court record",
+  linked: "Linked", needs_confirmation: "Confirm the match", left_unlinked: "Left unlinked",
+  unavailable: "Court data unavailable",
+};
+export const MATCH_STATE_TONE: Record<CourtMatchState, Tone> = {
+  none: "slate", queued: "slate", waiting_refresh: "slate", linked: "green",
+  needs_confirmation: "amber", left_unlinked: "slate", unavailable: "slate",
+};
+
+/** How a case came to be linked (FR-055). `by` only matters for a person's confirmation. */
+export function matchMethodText(method: CourtMatchMethod, by?: NamedRef | null): string {
+  switch (method) {
+    case "cnr_verified": return "CNR verified";
+    case "case_number_match": return "Case number match";
+    case "single_name_match": return "Single name match";
+    case "confirmed_by_person": return by ? `Confirmed by ${by.name}` : "Confirmed by a person";
+    case "auto_identified": return "Identified automatically";
+  }
+}
+
+/** Server-computed per state and viewer (FR-099): the UI only ever asks this. */
+export const canDo = (allowed: NoticeAction[] | undefined, action: NoticeAction): boolean =>
+  !!allowed?.includes(action);
+
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+
+/** "3 days left" / "10 days overdue" — the phrase a lawyer scans for (FR-060). */
+export function daysLabel(days: number): string {
+  if (days < 0) return `${plural(-days, "day")} overdue`;
+  if (days === 0) return "Due today";
+  return `${plural(days, "day")} left`;
+}
+
+export const deadlineTone = (days: number): Tone => (days < 0 ? "red" : days <= 3 ? "amber" : "green");
+
+/** The register's deadline cell: the earliest active deadline, with where it came from. */
+export function nextDeadlineLabel(d: NoticeDeadlineSummary | null): string {
+  if (!d) return "No deadline";
+  return `${daysLabel(d.days_to_due)} · ${d.source_label}${d.needs_confirmation ? " (unconfirmed)" : ""}`;
+}
+
+/** Time an owner has had a notice unacknowledged, e.g. "3 h" / "2 d". */
+export function waitingText(minutes: number | null): string | null {
+  if (minutes == null) return null;
+  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 60 * 48) return `${Math.floor(minutes / 60)} h`;
+  return `${Math.floor(minutes / 1440)} d`;
 }
 
 export const fmtDate = (iso: string | null) =>
   iso
-    ? new Date(iso + "T00:00:00").toLocaleDateString(undefined, {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      })
+    ? new Date(iso + "T00:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })
     : "—";
 
-// ---- Deadline counting ------------------------------------------------------
-// A port of notices/service.compute_due + core/deadlines (shift, explain) so the
-// create form can show the formula live as the filer edits the dates. The server
-// recounts on save from the same facts; the formula strings must match it.
-
-export const UNCONFIRMED = "calculated - not yet confirmed";
-export const STATUTORY_NOTE =
-  "The notice states no deadline; a statutory period may apply. A person must set the date.";
-const HOLIDAYS_NOTE = "public holidays not counted - please confirm";
-
-const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const UNIT_WORDS: Record<string, [string, string]> = {
-  days: ["day", "days"],
-  business_days: ["business day", "business days"],
-  weeks: ["week", "weeks"],
-  months: ["month", "months"],
-};
-const ANCHOR_LABELS: Record<string, string> = { notice_date: "notice dated", receipt: "received" };
-
-// UTC throughout: local-time dates shift by a day across DST changes.
-const parse = (iso: string) => {
-  const [y, m, d] = iso.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d));
-};
-const toIso = (d: Date) => d.toISOString().slice(0, 10);
-
-/** "Wed 21 Oct 2026" — core/deadlines._fmt. */
-export function fmtDay(iso: string): string {
-  const d = parse(iso);
-  return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
-}
-
-const stepBusinessDays = (d: Date, count: number, step: 1 | -1) => {
-  let left = count;
-  while (left > 0) {
-    d.setUTCDate(d.getUTCDate() + step);
-    const wd = d.getUTCDay();
-    if (wd !== 0 && wd !== 6) left -= 1;
-  }
+export const RAISED_BY_LABEL: Record<NoticeRaisedBy, string> = { us: "Filed by us", them: "Filed against us" };
+export const RAISED_BY_CLASS: Record<NoticeRaisedBy, string> = {
+  them: "bg-brand-50 text-brand-700", us: "bg-us-subtle text-us",
 };
 
-/** `count` units after `anchor`, the anchor day not counted; a month end is
- *  clamped (31 Jan + 1 month = 28/29 Feb); business days skip Sat/Sun only.
- *  Clear days end one day earlier (one business day for business days) — the
- *  safe side, as core/deadlines.shift does. */
-export function shiftAfter(anchor: string, count: number, unit: string, clearDays = false): string {
-  const d = parse(anchor);
-  if (unit === "days" || unit === "weeks") {
-    d.setUTCDate(d.getUTCDate() + count * (unit === "weeks" ? 7 : 1));
-  } else if (unit === "months") {
-    const idx = d.getUTCMonth() + count;
-    const y = d.getUTCFullYear() + Math.floor(idx / 12);
-    const m = idx % 12;
-    const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
-    d.setTime(Date.UTC(y, m, Math.min(d.getUTCDate(), last)));
-  } else if (unit === "business_days") {
-    stepBusinessDays(d, count, 1);
-  } else {
-    throw new Error(`unknown period unit ${unit}`);
+/** The one sentence under the case title: who did what to whom, and where. Missing parts are dropped. */
+export function caseSentence(n: NoticeRow & Partial<NoticeDetail>): string {
+  const entity = n.legal_entity?.name ?? null;
+  const other = n.counterparty_name ?? null;
+  const caseNo = n.court_reference?.case_number ?? null;
+  const court = n.court_reference?.court_name ?? null;
+  const inCourt = !!(n.court || caseNo || court);
+  const us = n.raised_by === "us";
+  const [who, whom] = us ? [entity, other] : [other, entity];
+  if (!inCourt) {
+    if (who && whom) return `${who} sent this to ${whom}`;
+    return who ? `${who} sent this` : whom ? `This was sent to ${whom}` : "";
   }
-  if (clearDays) {
-    if (unit === "business_days") stepBusinessDays(d, 1, -1);
-    else d.setUTCDate(d.getUTCDate() - 1);
-  }
-  return toIso(d);
+  const head = who && whom ? `${who} filed this against ${whom}` : who ? `${who} filed this` : whom ? `This was filed against ${whom}` : "Filed in court";
+  return [court ? `${head} in ${court}` : head, caseNo].filter(Boolean).join(" · ");
 }
 
-const ONES = [
-  "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
-  "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen",
-];
-const TENS = ["twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+export const UNAVAILABLE = "Unavailable";
+/** A date the court record did not give is "Unavailable", never a guess or a dash. */
+export const dateOrUnavailable = (iso: string | null | undefined) => (iso ? fmtDate(iso) : UNAVAILABLE);
 
-/** Whether the quoted sentence itself states `n` ("15", "fifteen", "a month") —
- *  obligations/service._states_number. A number not in it came from a statute. */
-export function statesNumber(n: number, quote: string): boolean {
-  const text = quote.toLowerCase();
-  if (new RegExp(`(?<!\\d)${n}(?!\\d)`).test(text)) return true;
-  let words: string;
-  if (n < 20) words = ONES[n];
-  else if (n < 100) {
-    const [tens, ones] = [Math.floor(n / 10), n % 10];
-    words = TENS[tens - 2] + (ones ? `[\\s-]${ONES[ones]}` : "");
-  } else return false;
-  if (new RegExp(`\\b${words}\\b`).test(text)) return true;
-  return n === 1 && /\ban?\s+(\w+\s+)?(business\s+)?(day|week|month|year)/.test(text);
+export const IDENTIFICATION_LABEL: Record<CaseIdentificationClass, string> = {
+  identified: "Identified", needs_review: "Needs review", unlikely: "Unlikely",
+};
+export const IDENTIFICATION_CLASS: Record<CaseIdentificationClass, string> = {
+  identified: "bg-success-subtle text-success", needs_review: "bg-warning-subtle text-warning",
+  unlikely: "bg-slate-50 text-slate-600",
+};
+
+type Found = Pick<IdentifiedCase, "identification" | "our_role">;
+export function ourSide(c: Found): string {
+  if (!c.our_role) return "Our side is not stated";
+  return c.identification === "unlikely" ? "Named as respondent" : "We are the respondent";
 }
 
-export type CountedDue = { due: string | null; formula: string | null; reason: string | null; needs_person: boolean };
-
-/** The response deadline counted from the notice's own wording. Anything code
- *  can't count gets no date and needs a person — a wrong deadline is worse than none. */
-export function computeDue(
-  facts: NoticeDeadlineFacts | null,
-  noticeDate: string | null,
-  receivedAt: string | null,
-): CountedDue {
-  if (!facts) return { due: null, formula: null, reason: null, needs_person: false };
-  const needs = (reason: string): CountedDue => ({ due: null, formula: null, reason, needs_person: true });
-  if (!facts.stated) return needs(STATUTORY_NOTE);
-  const { period_count: count, period_unit: unit, runs_from: from } = facts;
-  // A period beats a date read beside it: the date is the one the model could
-  // have worked out itself.
-  if (facts.explicit_date && (count == null || !unit)) {
-    return {
-      due: facts.explicit_date,
-      formula: `due ${fmtDay(facts.explicit_date)} = stated in notice`,
-      reason: null,
-      needs_person: false,
-    };
+/** The short note under the identification class; null when there is nothing to add. */
+export function caseNote(c: Pick<IdentifiedCase, "status" | "identification" | "decided_in_court" | "workflow_started" | "uncertainties">): string | null {
+  if (c.status === "rejected") return "Not ours";
+  if (c.status === "confirmed") {
+    if (c.decided_in_court) return "History, no workflow";
+    return c.workflow_started ? "Workflow started" : null;
   }
-  if (count == null || !unit) {
-    return needs("The notice states a deadline but no date or period could be read. A person must set the date.");
-  }
-  if (!statesNumber(count, facts.quote ?? "")) {
-    return needs(`The period (${count}) is not in the quoted sentence; it may come from a statute. A person must set the date.`);
-  }
-  if (!from || !(from in ANCHOR_LABELS)) {
-    return needs(`The period runs from '${facts.runs_from_text || "an event code does not track"}'. A person must set the date.`);
-  }
-  const anchor = from === "notice_date" ? noticeDate : receivedAt;
-  if (!anchor) {
-    const missing = from === "notice_date" ? "date on the notice" : "received date";
-    return needs(`The ${missing} is not set, so the period can't be counted. Enter it or set the date.`);
-  }
-  const clear = !!facts.clear_days;
-  const due = shiftAfter(anchor, count, unit, clear);
-  const [one, many] = UNIT_WORDS[unit];
-  const words = `${clear ? "clear " : ""}${count === 1 ? one : many}`;
-  let formula = `due ${fmtDay(due)} = ${ANCHOR_LABELS[from]} ${fmtDay(anchor)} + ${count} ${words}`;
-  if (unit === "business_days") formula += ` (${HOLIDAYS_NOTE})`;
-  return { due, formula, reason: null, needs_person: false };
-}
-
-/** A code-counted date nobody has confirmed (or whose anchor moved since) —
- *  notices/service.deadline_unconfirmed. */
-export function deadlineUnconfirmed(n: Notice): boolean {
-  const b = n.deadline_basis;
-  return !!b && b.set_by === "document" && (!b.confirmed_by || b.needs_reconfirm);
-}
-
-export const NEEDS_RECONFIRM = "received or notice date changed - needs re-confirming";
-
-/** The recount kept beside a confirmed date after its anchor moved: the formula
- *  (or why there is no date), so a person sees what accepting it would set. */
-export function recountText(n: Notice): string | null {
-  const r = n.deadline_basis?.recomputed;
-  if (!r) return null;
-  return r.formula ?? r.reason ?? "no date could be counted";
+  if (c.identification === "identified") return "Starting workflow…";
+  if (c.identification === "needs_review") return c.uncertainties[0] ?? null;
+  return null;
 }

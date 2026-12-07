@@ -30,11 +30,12 @@ def _skeleton(notice) -> str:
     """Deterministic fallback: a correctly-structured holding reply. Says
     nothing substantive on purpose — a holding response that concedes nothing is
     always safe to send; a generated argument is not."""
-    ref = notice.counterparty_ref or notice.ref
+    # The reference the other side can recognise: the case number the notice names, if any.
+    ref_line = f"Your reference: {notice.case_number}\n" if notice.case_number else ""
     return (
         f"Dear Sirs,\n\n"
-        f"RE: {notice.subject}\n"
-        f"Your reference: {ref}\n\n"
+        f"RE: {notice.subject or 'Your notice'}\n"
+        f"{ref_line}\n"
         f"We acknowledge receipt of your notice"
         + (f" dated {notice.notice_date}" if notice.notice_date else "")
         + ".\n\n"
@@ -46,21 +47,24 @@ def _skeleton(notice) -> str:
     )
 
 
-def _prompt(notice, document_text: str) -> str:
+def _prompt(notice, document_text: str, *, category_name: str | None, response_due) -> str:
     facts = [
         f"Notice reference: {notice.ref}",
-        f"Type: {notice.notice_type}",
         f"From: {notice.counterparty_name}",
         f"Subject: {notice.subject}",
     ]
-    if notice.counterparty_ref:
-        facts.append(f"Their reference: {notice.counterparty_ref}")
+    if category_name:
+        facts.append(f"Type: {category_name}")
+    if notice.case_number:
+        facts.append(f"Case number: {notice.case_number}")
+    if notice.court_name:
+        facts.append(f"Court: {notice.court_name}")
     if notice.notice_date:
         facts.append(f"Dated: {notice.notice_date}")
-    if notice.response_due_date:
-        facts.append(f"Response due: {notice.response_due_date}")
-    if notice.description:
-        facts.append(f"What it demands: {notice.description}")
+    if response_due:
+        facts.append(f"Response due: {response_due}")
+    if notice.summary:
+        facts.append(f"What it demands: {notice.summary}")
 
     body = "\n".join(facts)
     if document_text:
@@ -74,7 +78,10 @@ def _prompt(notice, document_text: str) -> str:
     )
 
 
-def draft_notice_response(db: Session, *, org_id: str, notice, document_text: str = "", claude_client=None) -> dict:
+def draft_notice_response(
+    db: Session, *, org_id: str, notice, document_text: str = "", claude_client=None,
+    category_name: str | None = None, response_due=None,
+) -> dict:
     """Draft a reply. Always returns {'draft': str, 'generated': bool}; the
     fallback skeleton is used whenever the model is unavailable."""
     from app.core.config import settings
@@ -89,7 +96,7 @@ def draft_notice_response(db: Session, *, org_id: str, notice, document_text: st
         # raises into the except below, which keeps the skeleton fallback.
         text = gateway_for(claude_client).text_sync(
             db, "notice_response_agent", ctx=AICallContext(org_id=org_id, resource=("notice", notice.id)),
-            user_prompt=_prompt(notice, document_text),
+            user_prompt=_prompt(notice, document_text, category_name=category_name, response_due=response_due),
             log_input={"notice_id": notice.id},
         ).data
         return {"draft": text, "generated": True}

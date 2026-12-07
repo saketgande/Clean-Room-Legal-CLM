@@ -12,7 +12,8 @@ from app.parties.models import Counterparty, LegalEntity
 
 _MODELS = {"legal_entity": LegalEntity, "counterparty": Counterparty}
 _FIELDS = {
-    "legal_entity": ("name", "jurisdiction", "registered_address", "authorised_signatory", "active"),
+    "legal_entity": ("name", "jurisdiction", "registered_address", "authorised_signatory", "aliases",
+                     "active"),
     "counterparty": ("name", "jurisdiction", "address", "contact_email", "active"),
 }
 
@@ -22,6 +23,8 @@ def serialize(row) -> dict:
     out = {"id": row.id, "source": row.source, "external_ref": row.external_ref,
            "created_at": row.created_at, "updated_at": row.updated_at}
     out.update({f: getattr(row, f) for f in _FIELDS[kind]})
+    if kind == "legal_entity":
+        out["aliases"] = list(row.aliases or [])
     return out
 
 
@@ -65,6 +68,26 @@ def _require_counterparty_details(payload) -> None:
         raise HTTPException(422, f"A new counterparty needs {' and '.join(missing)}")
 
 
+MAX_ALIASES, MAX_ALIAS_LEN = 20, 200
+
+
+def clean_aliases(aliases) -> list[str]:
+    """Other names we are served under: trimmed, no blanks, no case-insensitive repeats."""
+    if not isinstance(aliases, list) or len(aliases) > MAX_ALIASES:
+        raise HTTPException(422, f"Aliases must be a list of at most {MAX_ALIASES} names")
+    out: list[str] = []
+    for raw in aliases:
+        name = " ".join(str(raw or "").split())
+        if not name:
+            raise HTTPException(422, "An alias cannot be blank")
+        if len(name) > MAX_ALIAS_LEN:
+            raise HTTPException(422, f"An alias can be at most {MAX_ALIAS_LEN} characters")
+        if name.lower() in {a.lower() for a in out}:
+            raise HTTPException(422, f'The alias "{name}" is listed twice')
+        out.append(name)
+    return out
+
+
 def create(db: Session, *, actor: User, kind: str, payload) -> dict:
     model = _MODELS[kind]
     name = _clean_name(payload.name)
@@ -77,12 +100,17 @@ def create(db: Session, *, actor: User, kind: str, payload) -> dict:
         raise HTTPException(409, f'{label} called "{existing.name}" already exists — pick it from the list')
     row = model(org_id=actor.org_id, name=name, created_by_user_id=actor.id, updated_by_user_id=actor.id)
     for f in _FIELDS[kind]:
-        if f not in ("name", "active") and getattr(payload, f, None) is not None:
+        if f not in ("name", "active", "aliases") and getattr(payload, f, None) is not None:
             setattr(row, f, (getattr(payload, f) or "").strip() or None)
+    if kind == "legal_entity":
+        row.aliases = clean_aliases(getattr(payload, "aliases", None) or [])
     db.add(row)
     db.flush()
+    after = {"name": row.name}
+    if kind == "legal_entity":
+        after["aliases"] = row.aliases
     write_audit_log(db, action=f"{kind}.created", resource_type=kind, resource_id=row.id,
-                    org_id=actor.org_id, actor_user_id=actor.id, after={"name": row.name})
+                    org_id=actor.org_id, actor_user_id=actor.id, after=after)
     write_timeline_event(db, org_id=actor.org_id, resource_type=kind, resource_id=row.id,
                          event_type=f"{kind}.created", title=f"Created {row.name}", actor_user_id=actor.id)
     db.commit()
@@ -105,7 +133,10 @@ def update(db: Session, *, actor: User, kind: str, record_id: str, payload) -> d
             raise HTTPException(409, f'"{name}" already exists')
         row.name = name
     for f in _FIELDS[kind]:
-        if f in data and f != "name":
+        if f == "aliases" and "aliases" in data:
+            # null from a client means "none", the same as an empty list
+            row.aliases = clean_aliases(data["aliases"] or [])
+        elif f in data and f != "name":
             val = data[f]
             setattr(row, f, (val.strip() or None) if isinstance(val, str) else val)
     row.updated_by_user_id = actor.id

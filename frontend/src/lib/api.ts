@@ -249,6 +249,15 @@ export async function apiDownload(path: string, fallbackName = "download") {
   URL.revokeObjectURL(url);
 }
 
+/** Fetch a binary endpoint as a Blob (inline viewers); same auth/refresh as apiDownload. */
+export async function apiBlob(path: string): Promise<Blob> {
+  const get = () => trackedFetch(`${API_BASE}${path}`, { headers: authHeaders(), credentials: "include" });
+  let res = await get();
+  if (res.status === 401 && (await tryRefresh())) res = await get();
+  if (!res.ok) throw await parseError(res);
+  return res.blob();
+}
+
 export interface StreamCallbacks {
   /** `id` is the server's event id (SSE `id:` line) when it sent one. */
   onEvent: (event: string, data: Record<string, unknown>, id?: string) => void;

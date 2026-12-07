@@ -528,3 +528,103 @@ def confidence_score(value: Any) -> float | None:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return 0.0
     return min(max(float(value), 0.0), 1.0)
+
+
+# ---- Legal notices (spec 018): the model reads wording; code counts every date ----
+
+_Conf = Literal["high", "medium", "low"]
+
+
+class NoticeReadingSuggestion(BaseModel):
+    """One suggested value and how sure the model is. Null value = not found."""
+
+    value: Any = None
+    confidence: _Conf = "low"
+
+
+class NoticeReadingDeadlineWording(BaseModel):
+    """What the notice says about a deadline, copied not computed. Code counts the date."""
+
+    stated: bool = False
+    explicit_date: date | None = None
+    period_count: int | None = Field(None, ge=0, le=3650)
+    period_unit: Literal["days", "business_days", "weeks", "months"] | None = None
+    clear_days: bool = False
+    runs_from: Literal["notice_date", "receipt", "service", "other"] | None = None
+    runs_from_text: str | None = Field(None, max_length=300)
+    quote: str | None = Field(None, max_length=1000)
+
+
+class NoticeReadingDeadline(BaseModel):
+    facts: NoticeReadingDeadlineWording | None = None
+    confidence: _Conf = "low"
+
+
+class NoticeReadingOutput(BaseModel):
+    """Suggestions only; code validates every value (category key against the active
+    categories, court level against its vocabulary) before anything is stored."""
+
+    category_key: NoticeReadingSuggestion = Field(default_factory=NoticeReadingSuggestion)
+    addressed_to: NoticeReadingSuggestion = Field(default_factory=NoticeReadingSuggestion)
+    counterparty_name: NoticeReadingSuggestion = Field(default_factory=NoticeReadingSuggestion)
+    court_name: NoticeReadingSuggestion = Field(default_factory=NoticeReadingSuggestion)
+    court_level: NoticeReadingSuggestion = Field(default_factory=NoticeReadingSuggestion)
+    case_number: NoticeReadingSuggestion = Field(default_factory=NoticeReadingSuggestion)
+    case_type: NoticeReadingSuggestion = Field(default_factory=NoticeReadingSuggestion)
+    case_year: NoticeReadingSuggestion = Field(default_factory=NoticeReadingSuggestion)
+    printed_cnr: NoticeReadingSuggestion = Field(default_factory=NoticeReadingSuggestion)
+    parties: NoticeReadingSuggestion = Field(default_factory=NoticeReadingSuggestion)
+    notice_date: NoticeReadingSuggestion = Field(default_factory=NoticeReadingSuggestion)
+    received_or_served_date: NoticeReadingSuggestion = Field(
+        default_factory=NoticeReadingSuggestion
+    )
+    summary: NoticeReadingSuggestion = Field(default_factory=NoticeReadingSuggestion)
+    urgency: NoticeReadingSuggestion = Field(default_factory=NoticeReadingSuggestion)
+    deadline: NoticeReadingDeadline = Field(default_factory=NoticeReadingDeadline)
+
+
+class DeadlineWording(BaseModel):
+    """A deadline an order states, as wording. runs_from is the order date or something else."""
+
+    stated: bool = True
+    explicit_date: date | None = None
+    period_count: int | None = Field(None, ge=0, le=3650)
+    period_unit: Literal["days", "business_days", "weeks", "months"] | None = None
+    clear_days: bool = False
+    runs_from: Literal["order_date", "other"] | None = None
+    runs_from_text: str | None = Field(None, max_length=300)
+    quote: str | None = Field(None, max_length=1000)
+
+
+class OrderDeadlineOutput(BaseModel):
+    deadlines: list[DeadlineWording] = Field(default_factory=list)
+    confidence: _Conf = "low"
+
+
+class EntityAlias(BaseModel):
+    name: str = Field(max_length=200)
+    note: str | None = Field(None, max_length=300)
+    kind: Literal["abbreviation", "short_form", "spelling", "former_name"] = "spelling"
+
+
+class EntityAliasOutput(BaseModel):
+    aliases: list[EntityAlias] = Field(default_factory=list, max_length=15)
+
+
+class CaseIdentificationOutput(BaseModel):
+    """Plain-words reading of a court-search hit. Advisory: a person decides."""
+
+    leaning: Literal["ours", "not_ours", "unsure"]
+    explanation: str = Field(max_length=600)
+
+
+class CaseCategoryOutput(BaseModel):
+    category_key: str | None = None
+    reason: str = Field("", max_length=300)
+    department: str | None = None  # the business unit the dispute concerns; null when unclear
+
+
+class NoticeEmailVerdict(BaseModel):
+    is_legal_notice: bool
+    confidence: _Conf = "low"
+    reason: str = Field("", max_length=300)

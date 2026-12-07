@@ -12,15 +12,15 @@ from app.notices import routes as notices_routes
 
 def test_ai_calling_sync_tools_run_in_a_thread():
     source = inspect.getsource(ToolRuntime._execute_validated)
-    for handler in ("_create_intake_request", "_create_notice", "_draft_notice_response"):
+    for handler in ("_create_intake_request", "_draft_notice_response"):
         assert f"run_in_threadpool(self.{handler}" in source
 
 
 def test_async_routes_offload_their_sync_services():
     # IngestService is injected into the route since the DI refactor.
     assert "run_in_threadpool(ingest_service.handle_teams_activity" in inspect.getsource(intake_routes.teams_webhook)
-    assert "run_in_threadpool(\n        service.extract_from_upload" in inspect.getsource(notices_routes.extract_from_document)
-    assert "run_in_threadpool(\n        service.add_document" in inspect.getsource(notices_routes.add_document)
+    assert "run_in_threadpool(\n        register_notice" in inspect.getsource(notices_routes.upload_notice)
+    assert "run_in_threadpool(\n        svc.attach_document" in inspect.getsource(notices_routes.add_document)
 
 
 def test_upload_paths_offload_scanning_and_storage():

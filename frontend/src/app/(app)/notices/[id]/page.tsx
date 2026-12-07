@@ -1,526 +1,116 @@
 "use client";
 
-/* Notice detail — a full page, not a dialog.
-   A worked notice carries a lot at once: the particulars, a drafted reply that
-   is a whole letter, the attachments it was drafted from, and the timeline.
-   Two columns keep the reply readable at full width while the evidence it came
-   from stays beside it. */
+/* Case file (A4.3, matter brief): one header card (facts strip + intake bar), then five tabs: overview, papers, court record, activity, legal help. The server decides what is allowed (`allowed_actions`, `workflow.now`). */
 
 import { use, useEffect, useState } from "react";
-import Link from "next/link";
-
+import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileText, Sparkles, Trash2 } from "lucide-react";
-import { noticesApi } from "@/lib/endpoints";
-import {
-  Badge,
-  Breadcrumbs,
-  Button,
-  Card,
-  CardBody,
-  CardHeader,
-  CardTitle,
-  CenterSpinner,
-  ErrorState,
-  Field,
-  Input,
-  NotFound,
-  Textarea,
-} from "@/components/ui";
+import { courtApi, noticesApi } from "@/lib/endpoints";
+import { useAuth } from "@/lib/auth";
+import { can } from "@/lib/intake";
+import { Breadcrumbs, CenterSpinner, LoadError, NotFound, useConfirm } from "@/components/ui";
 import { useToast } from "@/components/toast";
-import {
-  NEEDS_RECONFIRM, POSTURE_TONE, REMINDER_LABEL, STATUS_TONE, UNCONFIRMED, deadlineLabel, deadlineUnconfirmed, fmtDate,
-  recountText, typeLabel,
-} from "../shared";
-import type { Notice } from "@/lib/types";
+import type { NoticeDetail, NoticeNowAction } from "@/lib/types";
+import { SlidingTabs } from "../_apple";
+import { ActionBar } from "./_action-bar";
+import { ActionModal, type ActionKind } from "./_action-modals";
+import { IntakeBar } from "./_intake-bar";
+import { CourtPanel } from "./_court-panel";
+import { NoticeHeader } from "./_header";
+import { LegalRequestsTab } from "./_legal-requests-tab";
+import { PapersTab } from "./_papers-tab";
+import { SummaryTab } from "./_summary-tab";
+import { Timeline } from "./_timeline";
+import { caseUrl, resolveTab, type TabId } from "./_tabs";
 
 export default function NoticeDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const qc = useQueryClient();
+  const router = useRouter();
+  const search = useSearchParams();
+  const { user } = useAuth();
   const { notify } = useToast();
+  const [kind, setKind] = useState<ActionKind | null>(null);
+  const [offering, setOffering] = useState(false);
+  const { confirm, dialog } = useConfirm();
+  const { data: n, isLoading, error, refetch } = useQuery({ queryKey: ["notice", id], queryFn: () => noticesApi.get(id) });
+  // Same key as the Overview and the Court tab, so one fetch serves all three.
+  const { data: panel } = useQuery({ queryKey: ["notice-court", id], queryFn: () => courtApi.panel(id) });
+  const update = (next: NoticeDetail) => { qc.setQueryData(["notice", id], next); qc.invalidateQueries({ queryKey: ["notices"] }); };
 
-  const [busy, setBusy] = useState(false);
-  const [uploading, setUploading] = useState(false);
-  const [drafting, setDrafting] = useState(false);
-  const [escalating, setEscalating] = useState(false);
-  const [escalateReason, setEscalateReason] = useState("");
-  const [note, setNote] = useState("");
-  const [responseSummary, setResponseSummary] = useState("");
-  const [draft, setDraft] = useState("");
-
-  const { data: n, isLoading, error } = useQuery({
-    queryKey: ["notice", id],
-    queryFn: () => noticesApi.get(id),
-  });
-
-  // Seed the editable draft once, and only while the box is untouched —
-  // re-syncing on every refetch would throw away the lawyer's edits.
+  // A merged paper notice's id returns its case file: show it under the case file's own address.
   useEffect(() => {
-    if (!draft && n?.draft_response) setDraft(n.draft_response);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [n?.draft_response]);
+    if (n && n.id !== id) router.replace(`/notices/${n.id}${search.toString() ? `?${search.toString()}` : ""}`);
+  }, [n, id, router, search]);
 
-  const reload = () => qc.invalidateQueries({ queryKey: ["notice", id] });
-  const invalidateList = () => {
-    qc.invalidateQueries({ queryKey: ["notices"] });
-    qc.invalidateQueries({ queryKey: ["notices-summary"] });
+  const tab = resolveTab(search.get("tab"));
+  const edit = search.get("edit") === "1" && tab === "papers";
+  const doc = search.get("doc");
+  const go = (t: TabId, opts: { edit?: boolean; doc?: string } = {}) => router.replace(caseUrl(id, t, opts));
+
+  if (isLoading) return <CenterSpinner label="Loading notice" />;
+  if (error) return <LoadError error={error} what="this notice" onRetry={() => refetch()} />;
+  if (!n) return <NotFound title="Notice not found" backHref="/notices" backLabel="Back to notices" />;
+
+  const acknowledge = async () => {
+    try { update(await noticesApi.acknowledge(n.id)); notify("Acknowledged", "success"); }
+    catch (e) { notify(e instanceof Error ? e.message : "Could not acknowledge", "error"); }
   };
 
-  if (isLoading) return <CenterSpinner label="Loading the notice…" />;
-  if (error) return <ErrorState error={error} />;
-  if (!n)
-    return (
-      <NotFound
-        title="Notice not found"
-        description="This notice may have been deleted, or you may not have access to it."
-        backHref="/notices"
-        backLabel="Back to notices"
-      />
-    );
+  const toggleHold = async () => {
+    const on = !n.legal_hold;
+    if (!(await confirm({
+      title: on ? "Place on legal hold?" : "Release legal hold?",
+      message: on
+        ? "While on hold, this notice and its documents cannot be deleted or purged, even after it is closed. The hold is recorded in the audit log."
+        : "The notice and its documents can be deleted or purged again under the normal retention rules. The release is recorded in the audit log.",
+      confirmLabel: on ? "Place on hold" : "Release hold", tone: "primary",
+    }))) return;
+    try { update(await noticesApi.legalHold(n.id, on)); notify(on ? "Placed on legal hold" : "Legal hold released", "success"); }
+    catch (e) { notify(e instanceof Error ? e.message : "Could not change the legal hold", "error"); }
+  };
 
-  async function transition(status: string) {
-    setBusy(true);
-    try {
-      await noticesApi.setStatus(id, {
-        status,
-        ...(status === "responded" && responseSummary.trim()
-          ? { response_summary: responseSummary.trim() }
-          : {}),
-      });
-      notify(`Notice marked ${status}`, "success");
-      setResponseSummary("");
-      reload();
-      invalidateList();
-    } catch (e) {
-      notify(e instanceof Error ? e.message : "Could not update the notice", "error");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function makeDraft() {
-    setDrafting(true);
-    try {
-      const updated = await noticesApi.draftResponse(id);
-      setDraft(updated.draft_response ?? "");
-      reload();
-      notify(
-        updated.draft_generated === false
-          ? "AI unavailable — inserted a holding-reply template"
-          : "Draft ready — review it before sending",
-        updated.draft_generated === false ? "info" : "success",
-      );
-    } catch (e) {
-      notify(e instanceof Error ? e.message : "Could not draft a reply", "error");
-    } finally {
-      setDrafting(false);
-    }
-  }
-
-  async function doEscalate() {
-    if (!escalateReason.trim()) return;
-    setBusy(true);
-    try {
-      const updated = await noticesApi.escalate(id, { reason: escalateReason.trim() });
-      notify(`Escalated — opened ${updated.escalated_intake_ref}`, "success");
-      setEscalating(false);
-      setEscalateReason("");
-      reload();
-      invalidateList();
-    } catch (e) {
-      notify(e instanceof Error ? e.message : "Could not escalate", "error");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function uploadDoc(file: File | null) {
-    if (!file) return;
-    setUploading(true);
-    try {
-      await noticesApi.addDocument(id, file);
-      reload();
-      notify("Document attached", "success");
-    } catch (e) {
-      notify(e instanceof Error ? e.message : "Could not attach that file", "error");
-    } finally {
-      setUploading(false);
-    }
-  }
-
-  async function removeDoc(documentId: string) {
-    try {
-      await noticesApi.deleteDocument(id, documentId);
-      reload();
-    } catch (e) {
-      notify(e instanceof Error ? e.message : "Could not remove that file", "error");
-    }
-  }
-
-  async function saveNote() {
-    if (!note.trim()) return;
-    setBusy(true);
-    try {
-      await noticesApi.addNote(id, note.trim());
-      setNote("");
-      reload();
-    } catch (e) {
-      notify(e instanceof Error ? e.message : "Could not add the note", "error");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const live = n.status !== "responded" && n.status !== "closed";
+  // The tracker's one button: some steps are a place on this page, the rest are the page's own dialogs.
+  const onAction = (a: NoticeNowAction) => {
+    if (a === "review") go("papers", { edit: true });
+    else if (a === "open_court") go("court");
+    else if (a === "acknowledge") void acknowledge();
+    else if (a === "reassign" || a === "mark_sent" || a === "record_response" || a === "close") setKind(a);
+  };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <Breadcrumbs items={[{ label: "Notices", href: "/notices" }, { label: n.ref }]} />
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0">
-            <h1 className="text-[20px] font-semibold leading-tight tracking-[-0.01em] text-slate-900">
-              {n.subject}
-            </h1>
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              <Badge tone={POSTURE_TONE[n.deadline_posture]}>{deadlineLabel(n)}</Badge>
-              <Badge tone={STATUS_TONE[n.status]}>{n.status}</Badge>
-              <Badge tone="slate">{n.direction}</Badge>
-              <Badge tone="violet">{typeLabel(n.notice_type)}</Badge>
-              <span className="text-sm text-slate-500">{n.ref}</span>
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {n.status !== "responded" && (
-              <Button onClick={() => transition("responded")} loading={busy}>Mark responded</Button>
-            )}
-            {!n.escalated_intake_request_id && (
-              <Button variant="outline" onClick={() => setEscalating(true)}>Escalate</Button>
-            )}
-            {n.status !== "closed" ? (
-              <Button variant="outline" onClick={() => transition("closed")} loading={busy}>Close</Button>
-            ) : (
-              <Button variant="outline" onClick={() => transition("open")} loading={busy}>Re-open</Button>
-            )}
-          </div>
-        </div>
+    <div className="flex flex-col gap-3.5 text-[13px]">
+      {dialog}
+      <Breadcrumbs items={[{ label: "My week", href: "/notices/desk" }, { label: n.ref }]} />
+      <NoticeHeader notice={n} panel={panel} onChange={update}
+        actions={
+          <ActionBar allowed={n.allowed_actions} onPick={setKind} onAcknowledge={acknowledge} onAskLegal={() => go("legal")}
+            legalHold={n.legal_hold} onLegalHold={toggleHold}
+            onSettlementOffer={() => { setOffering(true); if (tab !== "summary") go("summary"); }} />}
+        intake={<IntakeBar notice={n} isAdmin={can(user, "admin_panel:access")} onChange={update} onAction={onAction} onReload={() => refetch()} />} />
+
+      <SlidingTabs label="Case sections" value={tab} onChange={go}
+        items={[
+          { id: "summary", label: "Overview" }, { id: "papers", label: "Papers" }, { id: "court", label: "Court record" },
+          { id: "activity", label: "Activity", count: n.events.length }, { id: "legal", label: "Legal help", count: n.legal_requests || undefined },
+        ]} />
+
+      {/* key={tab}: each tab remounts, so its content cross-fades in instead of snapping. */}
+      <div key={tab} className="flex animate-[na-fade_0.3s_ease-out] flex-col gap-3.5">
+        {tab === "summary" && (
+          <SummaryTab notice={n} onChange={update} onAction={setKind} onLegal={() => go("legal")}
+            onPapers={(o) => go("papers", o)} offering={offering} onOfferDone={() => setOffering(false)} />
+        )}
+        {tab === "papers" && (
+          <PapersTab notice={n} edit={edit} selected={doc} onSelect={(k) => go("papers", { doc: k })}
+            onEdit={(on) => go("papers", { edit: on, doc: doc ?? undefined })} onChange={update} onAction={setKind} />
+        )}
+        {tab === "court" && <CourtPanel notice={n} onChange={update} />}
+        {tab === "activity" && <Timeline events={n.events} />}
+        {tab === "legal" && <LegalRequestsTab notice={n} onFiled={() => { void refetch(); }} />}
       </div>
 
-      {n.escalated_intake_ref && (
-        <div className="rounded-lg border border-danger/30 bg-danger-subtle/30 px-4 py-3 text-sm">
-          Escalated to{" "}
-          <Link href="/intake" className="font-medium text-brand-600 hover:underline">
-            {n.escalated_intake_ref}
-          </Link>{" "}
-          — routing, SLA and approvals are tracked on that ticket.
-        </div>
-      )}
-
-      {escalating && (
-        <Card>
-          <CardBody className="space-y-3">
-            <Field
-              label="Why are you escalating?"
-              hint="opens a linked intake ticket, which carries routing, SLA and approvals"
-            >
-              <Textarea
-                rows={2} value={escalateReason}
-                onChange={(e) => setEscalateReason(e.target.value)}
-                placeholder="Counterparty threatening arbitration; needs senior counsel."
-              />
-            </Field>
-            <div className="flex gap-2">
-              <Button onClick={doEscalate} loading={busy} disabled={!escalateReason.trim()}>
-                Escalate to legal queue
-              </Button>
-              <Button variant="ghost" onClick={() => setEscalating(false)}>Cancel</Button>
-            </div>
-          </CardBody>
-        </Card>
-      )}
-
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-        {/* ---- main column ---- */}
-        <div className="space-y-6">
-          <Card>
-            <CardHeader><CardTitle>Particulars</CardTitle></CardHeader>
-            <CardBody>
-              <dl className="grid gap-x-8 gap-y-4 text-sm sm:grid-cols-2">
-                <Detail label="Counterparty" value={n.counterparty_name} />
-                <Detail label="Their reference" value={n.counterparty_ref || "—"} />
-                <Detail label="Date on notice" value={fmtDate(n.notice_date)} />
-                <Detail label="Received" value={fmtDate(n.received_at)} />
-                <Detail label="Response due" value={fmtDate(n.response_due_date)} />
-                <div className="sm:col-span-2">
-                  <DeadlineEditor
-                    key={`${n.received_at}|${n.response_due_date}`}
-                    n={n}
-                    onSaved={() => { reload(); invalidateList(); }}
-                  />
-                </div>
-                <Detail label="Owner" value={n.owner_name || "Unassigned"} />
-                <Detail
-                  label="Owner last chased"
-                  value={
-                    n.last_reminder_stage
-                      ? `${REMINDER_LABEL[n.last_reminder_stage]}${
-                          n.last_reminder_at
-                            ? ` · ${new Date(n.last_reminder_at).toLocaleDateString()}`
-                            : ""
-                        }`
-                      : !n.owner_user_id && n.response_due_date
-                        ? "Nobody assigned to chase"
-                        : "Not yet"
-                  }
-                  tone={!n.owner_user_id && n.response_due_date && !n.last_reminder_stage ? "warn" : undefined}
-                />
-                {n.contract_id && (
-                  <Detail
-                    label="Linked contract"
-                    value={
-                      <Link href={`/contracts/${n.contract_id}`} className="text-brand-600 hover:underline">
-                        {n.contract_title || "Open contract"}
-                      </Link>
-                    }
-                  />
-                )}
-              </dl>
-              {n.description && (
-                <div className="mt-5 border-t border-slate-200 pt-4">
-                  <p className="text-xs uppercase tracking-wide text-slate-400">Summary</p>
-                  <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed">{n.description}</p>
-                </div>
-              )}
-            </CardBody>
-          </Card>
-
-          {n.response_summary && (
-            <Card>
-              <CardHeader><CardTitle>Our response</CardTitle></CardHeader>
-              <CardBody>
-                <p className="whitespace-pre-wrap text-sm leading-relaxed">{n.response_summary}</p>
-              </CardBody>
-            </Card>
-          )}
-
-          {live && (
-            <Card>
-              <CardHeader className="flex items-center justify-between">
-                <CardTitle>Drafted reply</CardTitle>
-                <Button variant="outline" size="sm" onClick={makeDraft} loading={drafting}>
-                  <Sparkles className="h-3.5 w-3.5" />
-                  {n.draft_response ? "Redraft" : "Draft a reply"}
-                </Button>
-              </CardHeader>
-              <CardBody>
-                {n.draft_response ? (
-                  <>
-                    <p className="text-xs text-warning">
-                      A draft for you to review and edit — nothing is sent from here.
-                    </p>
-                    {/* The reply is a full letter; give it real height rather than
-                        a scroll-in-a-scroll. */}
-                    <Textarea
-                      rows={26}
-                      className="mt-3 font-mono text-xs leading-relaxed"
-                      value={draft}
-                      onChange={(e) => setDraft(e.target.value)}
-                    />
-                    <Button
-                      variant="outline" size="sm" className="mt-3"
-                      onClick={() => setResponseSummary(draft)}
-                      disabled={!draft.trim()}
-                    >
-                      Use as the response record
-                    </Button>
-                  </>
-                ) : (
-                  <p className="text-sm text-slate-500">
-                    Generate a first-draft reply from this notice and its attachments.
-                  </p>
-                )}
-              </CardBody>
-            </Card>
-          )}
-
-          {live && (
-            <Card>
-              <CardHeader><CardTitle>Response record</CardTitle></CardHeader>
-              <CardBody>
-                <Field label="" hint="recorded against the notice when you mark it responded">
-                  <Textarea
-                    rows={3} value={responseSummary}
-                    onChange={(e) => setResponseSummary(e.target.value)}
-                    placeholder="What you sent, and when."
-                  />
-                </Field>
-              </CardBody>
-            </Card>
-          )}
-        </div>
-
-        {/* ---- sidebar: the evidence ---- */}
-        <div className="space-y-6">
-          <Card>
-            <CardHeader className="flex items-center justify-between">
-              <CardTitle>Documents</CardTitle>
-              <label className="cursor-pointer text-xs text-brand-600 hover:underline">
-                {uploading ? "Uploading…" : "Attach"}
-                <input
-                  type="file" className="hidden"
-                  accept=".pdf,.docx,.doc,.txt,application/pdf,text/plain"
-                  onChange={(e) => uploadDoc(e.target.files?.[0] ?? null)}
-                />
-              </label>
-            </CardHeader>
-            <CardBody>
-              {!(n.documents ?? []).length ? (
-                <p className="text-sm text-slate-400">Nothing attached.</p>
-              ) : (
-                <ul className="space-y-2">
-                  {(n.documents ?? []).map((d) => (
-                    <li key={d.id} className="flex items-center gap-2 text-sm">
-                      <FileText className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                      <span className="min-w-0 flex-1 truncate">{d.filename}</span>
-                      <span className="shrink-0 text-xs tabular-nums text-slate-400">
-                        {Math.max(1, Math.round(d.size_bytes / 1024))} KB
-                        {!d.has_text && " · no text"}
-                      </span>
-                      <button
-                        type="button" title="Remove"
-                        className="shrink-0 text-slate-400 hover:text-danger"
-                        onClick={() => removeDoc(d.id)}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </CardBody>
-          </Card>
-
-          <Card>
-            <CardHeader><CardTitle>Timeline</CardTitle></CardHeader>
-            <CardBody>
-              <ol className="space-y-3">
-                {(n.events ?? []).map((e) => (
-                  <li key={e.id} className="flex gap-3 text-sm">
-                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-brand-500" />
-                    <div className="min-w-0">
-                      <span className="font-medium">{e.kind.replace(/_/g, " ")}</span>
-                      {e.body && <span className="text-slate-500"> — {e.body}</span>}
-                      <div className="text-xs text-slate-400">
-                        {e.actor_name ? `${e.actor_name} · ` : ""}
-                        {new Date(e.created_at).toLocaleString()}
-                      </div>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-              <div className="mt-4 flex gap-2">
-                <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Add a note…" />
-                <Button variant="outline" onClick={saveNote} loading={busy} disabled={!note.trim()}>
-                  Add
-                </Button>
-              </div>
-            </CardBody>
-          </Card>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/** How the response date was worked out, a Confirm for a calculated one, and
- *  the two dates a person may correct. Only fields actually changed are sent:
- *  sending response_due_date (even blank) records it as set by a person. */
-function DeadlineEditor({ n, onSaved }: { n: Notice; onSaved: () => void }) {
-  const { notify } = useToast();
-  const [received, setReceived] = useState(n.received_at ?? "");
-  const [due, setDue] = useState(n.response_due_date ?? "");
-  const [busy, setBusy] = useState(false);
-  const basis = n.deadline_basis;
-  const recount = recountText(n);
-  // A recount waits beside the confirmed date; it is handled by its own block.
-  const unconfirmed = !recount && !!n.response_due_date && deadlineUnconfirmed(n);
-  const changes: Record<string, string | null> = {};
-  if (received !== (n.received_at ?? "")) changes.received_at = received || null;
-  if (due !== (n.response_due_date ?? "")) changes.response_due_date = due || null;
-
-  async function send(payload: Record<string, unknown>, done: string) {
-    setBusy(true);
-    try {
-      await noticesApi.update(n.id, payload);
-      notify(done, "success");
-      onSaved();
-    } catch (e) {
-      notify(e instanceof Error ? e.message : "Could not update the deadline", "error");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
-      {basis?.formula && <p className="font-mono text-xs text-slate-700">{basis.formula}</p>}
-      {!n.response_due_date && basis?.reason && (
-        <p className={`text-xs font-medium ${basis.needs_person ? "text-warning" : "text-slate-600"}`}>{basis.reason}</p>
-      )}
-      {basis?.facts?.quote && <p className="text-xs italic text-slate-500">&ldquo;{basis.facts.quote}&rdquo;</p>}
-      {recount && (
-        <div className="space-y-1">
-          <Badge tone="amber">{NEEDS_RECONFIRM}</Badge>
-          <p className="font-mono text-xs text-slate-700">Re-counted: {recount}</p>
-          {basis?.recomputed?.due ? (
-            <Button
-              size="sm" variant="outline" loading={busy}
-              onClick={() => send({ confirm_deadline: true }, "New deadline confirmed")}
-            >
-              Confirm {fmtDate(basis.recomputed.due)}
-            </Button>
-          ) : (
-            <p className="text-xs text-warning">No date could be counted — set the response date below.</p>
-          )}
-        </div>
-      )}
-      {unconfirmed && (
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge tone="amber">
-            {basis?.needs_reconfirm ? NEEDS_RECONFIRM : UNCONFIRMED}
-          </Badge>
-          <Button size="sm" variant="outline" loading={busy} onClick={() => send({ confirm_deadline: true }, "Deadline confirmed")}>
-            Confirm deadline
-          </Button>
-        </div>
-      )}
-      <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-        <Field label="Received on" hint="recounts a calculated deadline">
-          <Input type="date" value={received} onChange={(e) => setReceived(e.target.value)} />
-        </Field>
-        <Field label="Response due" hint="a date you set is never recounted">
-          <Input type="date" value={due} onChange={(e) => setDue(e.target.value)} />
-        </Field>
-        <Button
-          variant="outline"
-          loading={busy}
-          disabled={!Object.keys(changes).length}
-          onClick={() => send(changes, "Dates updated")}
-        >
-          Save dates
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-function Detail({
-  label, value, tone,
-}: { label: string; value: React.ReactNode; tone?: "warn" }) {
-  return (
-    <div>
-      <dt className="text-xs uppercase tracking-wide text-slate-400">{label}</dt>
-      <dd className={`mt-0.5 ${tone === "warn" ? "text-warning" : ""}`}>{value}</dd>
+      <ActionModal kind={kind} notice={n} onClose={() => setKind(null)} onChange={update} />
     </div>
   );
 }

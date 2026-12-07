@@ -9,12 +9,13 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { intakeApi, workflowsApi, usersApi } from "@/lib/endpoints";
+import { intakeApi, noticesApi, workflowsApi, usersApi } from "@/lib/endpoints";
 
 import { useToast } from "@/components/toast";
-import type { LifecycleStage, Workflow, WorkflowCondition, WorkflowStepType } from "@/lib/types";
+import type { LifecycleStage, NoticeStepKey, Workflow, WorkflowCondition, WorkflowStepType } from "@/lib/types";
 import { useRequestForms } from "../../intake/_agreement-forms";
-import { AMOUNT_OPS, CHOICE_OPS, DATE_OPS, OP_LABEL as COND_OP_LABEL, overlaps, pinnedRequestTypes, questionsFor, typeKey, typeOptions, whenText } from "@/lib/workflow-types";
+import { ANCHOR_LABEL, DEFAULT_TRIGGER_DAYS, MAX_CHOICES, RISKS, TRIGGERS, TRIGGER_LABEL, dueText, stepProblems, triggerDaysProblem, triggerOf, type NoticeTrigger } from "./_notice-config";
+import { AMOUNT_OPS, CHOICE_OPS, DATE_OPS, NOTICE_STEP_LABEL, OP_LABEL as COND_OP_LABEL, overlaps, pinnedRequestTypes, questionsFor, typeKey, typeOptions, whenText } from "@/lib/workflow-types";
 
 const ICON = {
   back: '<path d="M19 12H5M12 19l-7-7 7-7"/>', up: '<path d="m18 15-6-6-6 6"/>', down: '<path d="m6 9 6 6 6-6"/>',
@@ -84,6 +85,9 @@ const TYPE_META: Record<WorkflowStepType, { label: string; tone: string; icon: s
   notify: { label: "Info request", tone: "warn", icon: '<circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/>', outcomes: ["Sent"] },
 };
 const TYPES = Object.keys(TYPE_META) as WorkflowStepType[];
+// A notice workflow has three kinds of step: one the system completes, a task, an approval.
+const NOTICE_KINDS: WorkflowStepType[] = ["ai_task", "human_task", "approval"];
+const NOTICE_LABEL: Partial<Record<WorkflowStepType, string>> = { ai_task: "System step", human_task: "Task" };
 const TYPE_DESC: Record<WorkflowStepType, string> = {
   clm_draft: "Someone produces a document — usually the first draft from a template.",
   human_task: "A reviewer reads the contract and can approve, send it back for changes, or ask for info.",
@@ -125,8 +129,10 @@ const ASSIGN_DESC: Record<string, string> = {
   "All members must approve": "Every member must approve —",
   "Specific person": "Always handled by the person you name.",
   "The requester": "Returns to whoever raised the request.",
+  "The business contact": "Goes to the business contact named on the case, in",
 };
-const assignOptions = (t: WorkflowStepType) => (t === "approval" ? APPROVE_BY : ASSIGN_BY);
+const BUSINESS_CONTACT = "The business contact";
+const assignOptions = (t: WorkflowStepType, notice = false) => [...(t === "approval" ? APPROVE_BY : ASSIGN_BY), ...(notice ? [BUSINESS_CONTACT] : [])];
 const OUTCOME_DEFAULTS: Record<WorkflowStepType, string[]> = {
   human_task: ["approve", "request_changes", "need_info", "escalate"],
   approval: ["approve", "reject", "escalate"],
@@ -175,9 +181,21 @@ export function WorkflowDesigner({ flow, isNew }: { flow: Workflow | null; isNew
   const [conds, setConds] = useState<WorkflowCondition[]>(flow?.criteria.conditions ?? []);
   const [addOpen, setAddOpen] = useState(false);
   const typeOpt = types.find((t) => t.key === typeSel) ?? null;
-  const questions = typeOpt ? questionsFor(requestForms, typeOpt.form, typeOpt.agreement_type) : [];
+  const notice = typeOpt?.form === "notice";
+  // When a notice workflow starts (plan A5.12). Anything but "opened" is an event after the case is open.
+  const [trigger, setTrigger] = useState<NoticeTrigger>(triggerOf(flow?.criteria));
+  const [triggerDays, setTriggerDays] = useState(String((flow?.criteria as { trigger_days?: number } | undefined)?.trigger_days ?? DEFAULT_TRIGGER_DAYS));
+  const { data: departments } = useQuery({ queryKey: ["notice-departments"], queryFn: noticesApi.departments, enabled: notice });
+  const { data: noticeCats } = useQuery({ queryKey: ["notice-categories"], queryFn: noticesApi.categories, enabled: notice });
+  const questions = typeOpt ? [
+    ...questionsFor(requestForms, typeOpt.form, typeOpt.agreement_type, noticeCats),
+    ...(notice && departments?.length ? [{ field: "department", label: "Department", amount: false, options: departments }] : []),
+    ...(notice ? [{ field: "risk", label: "Risk", amount: false, options: [...RISKS] }] : []),
+  ] : [];
+  const kindLabel = (t: WorkflowStepType) => (notice && NOTICE_LABEL[t]) || TYPE_META[t].label;
+  const kindList = notice ? NOTICE_KINDS.filter((t) => t !== "ai_task" || trigger === "opened") : TYPES;
   const qLabels = Object.fromEntries(questions.map((q) => [q.field, q.label]));
-  const siblings = (allFlows ?? []).filter((f) => f.id !== flow?.id && f.enabled && typeKey(f) === typeSel && typeSel);
+  const siblings = (allFlows ?? []).filter((f) => f.id !== flow?.id && f.enabled && typeKey(f) === typeSel && typeSel && (!notice || triggerOf(f.criteria) === trigger));
   const clash = siblings.find((f) => overlaps(conds, f.criteria.conditions));
   const freshCond = (field: string): WorkflowCondition => {
     const q = questions.find((x) => x.field === field)!;
@@ -240,8 +258,9 @@ export function WorkflowDesigner({ flow, isNew }: { flow: Workflow | null; isNew
           ? [{ form: typeOpt.form, agreement_type: typeOpt.agreement_type }]
           : pinnedRequestTypes(flow).map((t) => ({ type_label: t })),
         conditions: typeOpt ? conds : [],
+        ...(notice ? { trigger, ...(trigger === "hearing_upcoming" ? { trigger_days: Number(triggerDays) } : {}) } : {}),
       },
-      steps: steps.filter((s) => s.name.trim()).map((s, i) => ({ ...(s.id ? { id: s.id } : {}), type: s.type, name: s.name.trim(), config: s.config ?? {}, ...(s.parallel && i > 0 ? { parallel: true } : {}), ...(s.stage ? { stage: s.stage } : {}), ...(s.cond && s.cond.field.trim() ? { cond: { field: s.cond.field.trim(), op: s.cond.op || "eq", value: s.cond.value } } : {}) })),
+      steps: steps.filter((s) => s.name.trim()).map((s, i) => ({ ...(s.id ? { id: s.id } : {}), type: s.type, name: s.name.trim(), config: s.config ?? {}, ...(!notice && s.parallel && i > 0 ? { parallel: true } : {}), ...(s.stage ? { stage: s.stage } : {}), ...(!notice && s.cond && s.cond.field.trim() ? { cond: { field: s.cond.field.trim(), op: s.cond.op || "eq", value: s.cond.value } } : {}) })),
     };
   }
   async function save(pub?: boolean) {
@@ -304,6 +323,15 @@ export function WorkflowDesigner({ flow, isNew }: { flow: Workflow | null; isNew
     if (s.cond && !s.cond.field.trim()) issues.push({ i, msg: `“${s.name}” has a condition with no field.` });
     if (cfgStr(s.config, "assign_by") === "Specific person" && !cfgStr(s.config, "assignee_user_id")) issues.push({ i, msg: `“${s.name}” is set to a specific person, but none is chosen.` });
   });
+  if (notice) steps.forEach((s, i) => {
+    if (!NOTICE_KINDS.includes(s.type)) issues.push({ i, msg: `“${s.name}” is a ${TYPE_META[s.type].label.toLowerCase()} step; notice workflows only have system steps, tasks and approvals.` });
+    else if (s.type === "ai_task" && trigger !== "opened") issues.push({ i, msg: `“${s.name}” is a system step, which only a workflow for “${TRIGGER_LABEL.opened}” can have.` });
+    else if (s.type === "ai_task" && !cfgStr(s.config, "notice_step")) issues.push({ i, msg: `“${s.name}” needs a “Completes when” choice.` });
+    else if (s.type !== "ai_task") stepProblems(s.name, s.type, s.config, trigger).forEach((msg) => issues.push({ i, msg }));
+  });
+  const daysProblem = notice ? triggerDaysProblem(trigger, triggerDays) : null;
+  if (daysProblem) issues.push({ i: null, msg: daysProblem });
+  const systemSteps = steps.filter((s) => s.type === "ai_task");
   if (!steps.length) issues.push({ i: null, msg: "There are no steps yet." });
   if (clash) issues.push({ i: null, msg: `Could be picked together with “${clash.name}”: change a condition so they don't overlap.` });
   const issueAt = (i: number) => issues.filter((x) => x.i === i);
@@ -350,7 +378,7 @@ export function WorkflowDesigner({ flow, isNew }: { flow: Workflow | null; isNew
   /** The "add a step" button between two steps, and the menu of step kinds it opens. */
   const adder = (at: number, stage: LifecycleStage, key: string, small?: boolean) => {
     const open = picker?.key === key;
-    const kinds = TYPES.filter((t) => allowedStages(t).includes(stage));
+    const kinds = kindList.filter((t) => allowedStages(t).includes(stage));
     return (
       <div className={`adder${small ? " sm" : ""}${open ? " open" : ""}`}>
         <button className="addbtn" aria-label={`Add a step in ${stageLabel(stage)}`} aria-expanded={open} onClick={() => setPicker(open ? null : { at, stage, key })}>{svg(ICON.plus)}</button>
@@ -362,7 +390,7 @@ export function WorkflowDesigner({ flow, isNew }: { flow: Workflow | null; isNew
               {kinds.map((t) => (
                 <button key={t} role="menuitem" className="pickrow" onClick={() => addAt(at, stage, t)}>
                   <span className={`tic t-${TYPE_META[t].tone}`}>{svg(TYPE_META[t].icon)}</span>
-                  <span className="pt"><b>{TYPE_META[t].label}</b><em>{TYPE_DESC[t]}</em></span>
+                  <span className="pt"><b>{kindLabel(t)}</b><em>{TYPE_DESC[t]}</em></span>
                 </button>
               ))}
             </div>
@@ -406,20 +434,20 @@ export function WorkflowDesigner({ flow, isNew }: { flow: Workflow | null; isNew
         <div className="ctrls" onClick={(e) => e.stopPropagation()}>
           <button title="Move up" disabled={!canMove(i, -1)} onClick={() => moveStep(i, -1)}>{svg(ICON.up)}</button>
           <button title="Move down" disabled={!canMove(i, 1)} onClick={() => moveStep(i, 1)}>{svg(ICON.down)}</button>
-          {i > 0 && <button className={s.parallel ? "on" : ""} title={s.parallel ? "Make sequential" : "Run in parallel with the step above"} onClick={() => toggleParallel(i)}>{svg(ICON.parallel)}</button>}
+          {i > 0 && !notice && <button className={s.parallel ? "on" : ""} title={s.parallel ? "Make sequential" : "Run in parallel with the step above"} onClick={() => toggleParallel(i)}>{svg(ICON.parallel)}</button>}
           <button title="Duplicate" onClick={() => duplicate(i)}>{svg(ICON.copy)}</button>
           <button className="del" title="Delete" onClick={() => del(i)}>{svg(ICON.trash)}</button>
         </div>
         {cl ? <div className="cond">{svg(ICON.parallel)}{cl}</div> : null}
         <div className="top">
           <div className={`tic t-${m.tone}`}>{svg(m.icon)}</div>
-          <div className="snm"><span className="nm">{s.name || "Untitled step"}</span><span className="kind">{m.label}</span></div>
+          <div className="snm"><span className="nm">{s.name || "Untitled step"}</span><span className="kind">{kindLabel(s.type)}</span></div>
           <span className="idx">{i + 1}</span>
         </div>
         <div className="meta">
           {role ? <span className="chip dept">{svg(ICON.user)}{role}</span> : (s.type !== "ai_task" ? <span className="chip nodept">{svg(ICON.user)}Request owner</span> : null)}
           {sla ? <span className="chip sla">{svg(ICON.clock)}{sla}h</span> : null}
-          {outcomesOf(s).map((k) => <span key={k} className={`chip out${BACK_OUTCOMES.has(k) ? " neg" : ""}`}>{OUTCOME_SHORT[k] ?? k}</span>)}
+          {!notice && outcomesOf(s).map((k) => <span key={k} className={`chip out${BACK_OUTCOMES.has(k) ? " neg" : ""}`}>{OUTCOME_SHORT[k] ?? k}</span>)}
         </div>
         {hasBack(s) ? <div className="backedge">{svg(ICON.back2)}sends back to {returnLabel(s, i)}</div> : null}
         {warns.length > 0 && <div className="swarn">{svg(ICON.warn)}{warns[0].msg}</div>}
@@ -427,7 +455,8 @@ export function WorkflowDesigner({ flow, isNew }: { flow: Workflow | null; isNew
     );
   };
 
-  const TAB_KEYS = ["setup", "assign", "outcomes", "rules"] as const;
+  // Notice steps have no outcome buttons, parallel or "only when" rules: the notice tracks them itself.
+  const TAB_KEYS = (notice ? ["setup", "assign"] : ["setup", "assign", "outcomes", "rules"]) as readonly ("setup" | "assign" | "outcomes" | "rules")[];
 
   return (
     <div className="wf">
@@ -535,7 +564,7 @@ export function WorkflowDesigner({ flow, isNew }: { flow: Workflow | null; isNew
                 <div key={`step-${sel}`} className="inspin">
                   <div className="ih">
                     <div className={`tic t-${TYPE_META[cur.type].tone}`}>{svg(TYPE_META[cur.type].icon)}</div>
-                    <div className="iht"><b>{TYPE_META[cur.type].label} step</b><em>Step {sel! + 1} · {stageLabel(cur.stage)}</em></div>
+                    <div className="iht"><b>{kindLabel(cur.type)} step</b><em>Step {sel! + 1} · {stageLabel(cur.stage)}</em></div>
                     <button className="xclose" onClick={() => setSel(null)} aria-label="Close step configuration" title="Close">{svg('<path d="M18 6 6 18M6 6l12 12"/>')}</button>
                   </div>
                   <div className="titlefld"><input className="inp" value={cur.name} onChange={(e) => patchStep(sel!, { name: e.target.value })} placeholder="Step name" aria-label="Step name" /></div>
@@ -556,7 +585,7 @@ export function WorkflowDesigner({ flow, isNew }: { flow: Workflow | null; isNew
                             const ok = allowedStages(t);
                             moveToStage(sel!, { type: t, stage: cur.stage && ok.includes(cur.stage) ? cur.stage : ok[ok.length === 1 ? 0 : ok.indexOf("review") >= 0 ? ok.indexOf("review") : 0] });
                           }}>
-                            {TYPES.map((t) => <option key={t} value={t}>{TYPE_META[t].label}</option>)}
+                            {kindList.map((t) => <option key={t} value={t}>{kindLabel(t)}</option>)}
                           </select>
                           <div className="typedesc">{TYPE_DESC[cur.type]}</div>
                         </div>
@@ -573,7 +602,15 @@ export function WorkflowDesigner({ flow, isNew }: { flow: Workflow | null; isNew
                           <input className="inp" type="number" value={cfgStr(cur.config, "sla_hours")} onChange={(e) => patchCfg(sel!, "sla_hours", e.target.value ? Number(e.target.value) : undefined)} placeholder="e.g. 48" />
                           <div className="hint">The assignee is chased once this runs out. Use 0 for automated steps.</div>
                         </div>
-                        {cur.type === "ai_task" && (
+                        {cur.type === "ai_task" && notice && trigger === "opened" && (
+                          <div className="fld"><label className="lab" htmlFor="wf-notice-step">Completes when</label>
+                            <select id="wf-notice-step" className="inp" value={cfgStr(cur.config, "notice_step")} onChange={(e) => patchCfg(sel!, "notice_step", e.target.value || undefined)}>
+                              <option value="">Choose what this step waits for…</option>
+                              {(Object.keys(NOTICE_STEP_LABEL) as NoticeStepKey[]).map((k) => <option key={k} value={k}>{NOTICE_STEP_LABEL[k]}</option>)}
+                            </select>
+                            <div className="hint">The notice completes this step itself, when that happens. Nobody ticks it off.</div></div>
+                        )}
+                        {cur.type === "ai_task" && !notice && (
                           <div className="fld"><label className="lab">AI agent</label>
                             <select className="inp" value={cfgStr(cur.config, "agent")} onChange={(e) => patchCfg(sel!, "agent", e.target.value)}>
                               <option value="">None — system step (nothing is checked)</option>
@@ -583,6 +620,40 @@ export function WorkflowDesigner({ flow, isNew }: { flow: Workflow | null; isNew
                         <div className="fld"><label className="lab">Instructions for the assignee</label>
                           <textarea className="inp ta" rows={3} value={cfgStr(cur.config, "instructions")} onChange={(e) => patchCfg(sel!, "instructions", e.target.value || undefined)} placeholder="e.g. Draft from the MSA template." />
                         </div>
+                        {notice && cur.type !== "ai_task" && (() => {
+                          const opts = Array.isArray(cur.config.options) ? (cur.config.options as string[]) : [];
+                          const setOpts = (n: string[]) => patchCfg(sel!, "options", n.length ? n : undefined);
+                          const risks = Array.isArray(cur.config.when_risk) ? (cur.config.when_risk as string[]) : [];
+                          const due = cur.config.due_days;
+                          return (
+                            <>
+                              {cur.type === "human_task" && (
+                                <div className="fld"><label className="lab">Decision choices</label>
+                                  {opts.map((o, k) => (
+                                    <div key={k} className="valrow">
+                                      <input className="inp" aria-label={`Choice ${k + 1}`} maxLength={40} value={o} onChange={(e) => setOpts(opts.map((x, j) => (j === k ? e.target.value : x)))} />
+                                      <button type="button" className="xbtn" aria-label={`Remove choice ${k + 1}`} onClick={() => setOpts(opts.filter((_, j) => j !== k))}>{svg('<path d="M18 6 6 18M6 6l12 12"/>')}</button>
+                                    </div>
+                                  ))}
+                                  {opts.length < MAX_CHOICES && <button type="button" className="condadd" onClick={() => setOpts([...opts, ""])}>{svg(ICON.plus)}Add a choice</button>}
+                                  <div className="hint">With choices, the person completing this step picks one, and it is recorded as a decision. Give 2 to {MAX_CHOICES}, or none for a plain task.</div></div>
+                              )}
+                              <div className="fld"><label className="lab" htmlFor="wf-due">Due (days)</label>
+                                <input id="wf-due" className="inp" type="number" min={-60} max={365} value={typeof due === "number" ? due : ""} onChange={(e) => patchCfg(sel!, "due_days", e.target.value === "" ? undefined : Number(e.target.value))} placeholder="e.g. 3, or -3 for before" />
+                                <div className="hint">{dueText(due, trigger)}</div></div>
+                              {cur.type === "approval" && (
+                                <div className="fld"><label className="lab">Only for risk</label>
+                                  <div className="chips" role="group" aria-label="Only for risk">
+                                    {RISKS.map((r) => <label key={r} className="hint"><input type="checkbox" checked={risks.includes(r)} onChange={(e) => { const n = e.target.checked ? [...risks, r] : risks.filter((x) => x !== r); patchCfg(sel!, "when_risk", n.length ? n : undefined); }} /> {r}</label>)}
+                                  </div>
+                                  <div className="hint">Cases with no risk set always need approval.</div></div>
+                              )}
+                              {trigger === "opened" && (
+                                <div className="fld"><label className="hint"><input type="checkbox" checked={!!cur.config.paper_only} onChange={(e) => patchCfg(sel!, "paper_only", e.target.checked || undefined)} /> Only when there is a paper notice to answer or send</label></div>
+                              )}
+                            </>
+                          );
+                        })()}
                       </>
                     )}
                     {tab === "assign" && (
@@ -595,8 +666,8 @@ export function WorkflowDesigner({ flow, isNew }: { flow: Workflow | null; isNew
                           </select>
                         </div>
                         <div className="fld"><label className="lab">{cur.type === "approval" ? "Who approves" : "Pick the person by…"}</label>
-                          <select className="inp" value={assignOptions(cur.type).includes(cfgStr(cur.config, "assign_by")) ? cfgStr(cur.config, "assign_by") : assignOptions(cur.type)[0]} onChange={(e) => patchCfg(sel!, "assign_by", e.target.value)}>
-                            {assignOptions(cur.type).map((a) => <option key={a} value={a}>{a}</option>)}
+                          <select className="inp" value={assignOptions(cur.type, notice).includes(cfgStr(cur.config, "assign_by")) ? cfgStr(cur.config, "assign_by") : assignOptions(cur.type, notice)[0]} onChange={(e) => patchCfg(sel!, "assign_by", e.target.value)}>
+                            {assignOptions(cur.type, notice).map((a) => <option key={a} value={a}>{a}</option>)}
                           </select>
                         </div>
                         {cur.type === "approval" && (
@@ -634,7 +705,7 @@ export function WorkflowDesigner({ flow, isNew }: { flow: Workflow | null; isNew
                             </div>
                           );
                         })()}
-                        <div className="assignprev">{svg('<circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/>')}<div>{ASSIGN_DESC[assignOptions(cur.type).includes(cfgStr(cur.config, "assign_by")) ? cfgStr(cur.config, "assign_by") : assignOptions(cur.type)[0]]} <b>{teamName(cfgStr(cur.config, "team_id")) || (cur.type === "approval" ? "no team chosen — this approval would stall" : "the request owner")}</b></div></div>
+                        <div className="assignprev">{svg('<circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/>')}<div>{ASSIGN_DESC[assignOptions(cur.type, notice).includes(cfgStr(cur.config, "assign_by")) ? cfgStr(cur.config, "assign_by") : assignOptions(cur.type, notice)[0]]} <b>{teamName(cfgStr(cur.config, "team_id")) || (cur.type === "approval" ? "no team chosen — this approval would stall" : "the request owner")}</b></div></div>
                       </>
                     )}
                     {tab === "outcomes" && (
@@ -722,21 +793,43 @@ export function WorkflowDesigner({ flow, isNew }: { flow: Workflow | null; isNew
                   <div className="ibody cards">
 
                     <section className="card">
-                      <div className="cardhd">{svg('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>')}Agreement type</div>
+                      <div className="cardhd">{svg('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>')}{notice ? "Used for" : "Agreement type"}</div>
                       <select className="inp" value={typeSel} onChange={(e) => { setTypeSel(e.target.value); setConds([]); }}>
                         <option value="">None: email and chat requests only</option>
                         {types.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
                       </select>
-                      <div className="hint">{typeOpt ? `Only ${typeOpt.label} requests can get this workflow.` : "Form requests never get an untyped workflow; the AI may suggest it for email and chat requests."}</div>
+                      <div className="hint">{notice ? "Notices are tracked by their own steps: no SLA chasing here, no parallel or “only when” steps, and an approval is a recorded decision, not an Approvals-page item." : typeOpt ? `Only ${typeOpt.label} requests can get this workflow.` : "Form requests never get an untyped workflow; the AI may suggest it for email and chat requests."}</div>
                       {!typeOpt && pinnedRequestTypes(flow).length > 0 && (
                         <div className="hint">Always used for {pinnedRequestTypes(flow).map((t) => `“${t}”`).join(", ")} requests (except ones triage marks as litigation).</div>
                       )}
                     </section>
 
+                    {notice && (
+                      <section className="card">
+                        <div className="cardhd">{svg(ICON.clock)}When</div>
+                        <select className="inp" aria-label="When" value={trigger} onChange={(e) => {
+                          const t = e.target.value as NoticeTrigger;
+                          setTrigger(t);
+                          // paper_only means something only for a case being opened.
+                          if (t !== "opened") setSteps((ss) => ss.map((x) => (x.config.paper_only ? { ...x, config: { ...x.config, paper_only: undefined } } : x)));
+                        }}>
+                          {TRIGGERS.map((t) => <option key={t} value={t}>{TRIGGER_LABEL[t]}</option>)}
+                        </select>
+                        {trigger === "hearing_upcoming" && (
+                          <div className="valrow"><input className="inp" type="number" min={1} max={30} aria-label="Days before the hearing" value={triggerDays} onChange={(e) => setTriggerDays(e.target.value)} /><span className="hint">days before the hearing</span></div>
+                        )}
+                        {daysProblem && <div className="hint" role="alert">{daysProblem}</div>}
+                        <div className="hint">This workflow starts when {TRIGGER_LABEL[trigger]}. Steps are due from {ANCHOR_LABEL[trigger]}.</div>
+                        {trigger !== "opened" && systemSteps.length > 0 && (
+                          <div className="hint" role="alert">System steps only work when a case is opened. Remove these before saving: {systemSteps.map((x) => `“${x.name}”`).join(", ")}.</div>
+                        )}
+                      </section>
+                    )}
+
                     {typeOpt ? (
                       <section className="card">
                         <div className="cardhd">{svg('<path d="M3 4h18l-7 8v6l-4 2v-8z"/>')}Chosen when<span className="cnt">{conds.length || "any"}</span></div>
-                        <div key={whenText(conds, qLabels)} className="sentence">{svg('<path d="M12 3v3M12 18v3M5 12H2M22 12h-3M6 6 4 4M20 20l-2-2M18 6l2-2M4 20l2-2"/>')}<span>Used for {typeOpt.label} requests {conds.length ? `when ${whenText(conds, qLabels)}.` : `when no other ${typeOpt.short} workflow fits.`}</span></div>
+                        <div key={whenText(conds, qLabels)} className="sentence">{svg('<path d="M12 3v3M12 18v3M5 12H2M22 12h-3M6 6 4 4M20 20l-2-2M18 6l2-2M4 20l2-2"/>')}<span>Used for {notice ? typeOpt.label.toLowerCase() : `${typeOpt.label} requests`} {conds.length ? `when ${whenText(conds, qLabels)}.` : `when no other ${typeOpt.short} workflow fits.`}</span></div>
                         {conds.map((c, i) => {
                           const q = questions.find((x) => x.field === c.field);
                           const amount = AMOUNT_OPS.includes(c.op);
@@ -751,7 +844,7 @@ export function WorkflowDesigner({ flow, isNew }: { flow: Workflow | null; isNew
                               {choice ? (
                                 <>
                                   <div className="chips" role="group" aria-label="Answer">
-                                    {(q?.options ?? []).map((o) => <button key={o} type="button" className={`chipb${String(c.value) === o ? " on" : ""}`} aria-pressed={String(c.value) === o} onClick={() => patchCond(i, { value: o })}>{o}</button>)}
+                                    {(q?.options ?? []).map((o) => <button key={o} type="button" className={`chipb${String(c.value) === o ? " on" : ""}`} aria-pressed={String(c.value) === o} onClick={() => patchCond(i, { value: o })}>{q?.optionLabels?.[o] ?? o}</button>)}
                                   </div>
                                 </>
                               ) : (

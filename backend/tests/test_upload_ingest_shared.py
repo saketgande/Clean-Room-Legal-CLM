@@ -47,7 +47,7 @@ def test_every_upload_endpoint_uses_the_shared_read():
     for fn in (service.ContractFilesService.create_contract_from_upload,
                service.ContractFilesService.add_version_from_upload,
                playbook_routes._resolve_source_text, playbook_routes.build_extract_documents,
-               notices_routes.extract_from_document, notices_routes.add_document,
+               notices_routes.upload_notice, notices_routes.add_document,
                trademarks_service.TrademarksService.save_uploaded_document):
         source = inspect.getsource(fn)
         assert "ingest_upload(" in source, fn.__name__

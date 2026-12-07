@@ -24,3 +24,15 @@ def test_agent_prompt_falls_back_to_default_when_no_db_override():
     bundle = ai_gateway.prompt_for(db, "flow_router", org_id="org-1")
     assert bundle.skill_prompt == prompt_versions.DEFAULT_SKILL_PROMPTS["flow_router"]
     assert bundle.prompt_key == "flow_router"
+
+
+def test_notice_agents_are_catalogued_and_the_old_extraction_agent_is_gone():
+    from app.ai.gateway import feature_registry
+    from app.ai.gateway.features import _AGENT_OUTPUT_MODELS
+
+    ids = {a.id for a in STANDALONE_AGENTS}
+    assert {"notice_reading_agent", "notice_order_deadline_agent", "notice_email_triage_agent",
+            "notice_response_agent"} <= ids
+    assert "notice_extraction_agent" not in ids | set(prompt_versions.DEFAULT_SKILL_PROMPTS)
+    for key, model in _AGENT_OUTPUT_MODELS.items():
+        assert feature_registry.get(key).output_model is model

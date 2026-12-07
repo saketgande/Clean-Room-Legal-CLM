@@ -216,6 +216,7 @@ class TeamMemberSpec(BaseModel):
     user_id: str
     capacity: int = 0
     active: bool = True
+    is_lead: bool | None = None  # None = leave as is, so older clients never clear the lead
 
 
 class TeamMemberResponse(BaseModel):
@@ -225,6 +226,7 @@ class TeamMemberResponse(BaseModel):
     capacity: int
     active: bool
     open_count: int = 0
+    is_lead: bool = False
 
 
 class TeamCreate(BaseModel):

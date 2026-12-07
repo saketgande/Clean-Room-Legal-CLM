@@ -1,6 +1,6 @@
 from functools import lru_cache
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import Field, field_validator
 
@@ -219,6 +219,24 @@ class Settings(BaseSettings):
     # primary recipient, so nobody gets duplicated in their own inbox.
     sendgrid_cc_email: str | None = None
     mock_sendgrid: bool = False
+
+    # eCourtsIndia court-record sync (app/integrations/ecourts.py is the only caller).
+    # court_sync_enabled is the go-live gate: off by default in every environment, so a
+    # production deploy makes no provider call until an admin turns it on at deploy level.
+    mock_ecourts: bool = False
+    court_sync_enabled: bool = False
+    # Notice alert emails (app/notices/alerts.py). Off = the in-app alert still appears, the
+    # queued email is marked "skipped" and never sent (it does not pile up to flood later).
+    notice_emails_enabled: bool = True
+    ecourts_api_key: str | None = None
+    ecourts_base_url: str = "https://webapi.ecourtsindia.com/api/partner/"
+    ecourts_plan: Literal["payg", "enterprise"] = "payg"
+    ecourts_timeout_seconds: float = 30.0
+    # Held under the provider's 100/min and 3,000/h limits.
+    ecourts_rate_per_minute: int = 90
+    ecourts_rate_per_hour: int = 2800
+    # Flip once the provider confirms Supreme Court lookup (FR-050).
+    ecourts_supreme_court_matching: bool = False
     # Days a workflow "Send to counterparty" share link stays valid (it also
     # expires immediately when the counterparty clicks Submit).
     counterparty_link_expiry_days: int = 7
@@ -433,6 +451,7 @@ def validate_runtime_settings(settings: Settings) -> None:
             ("MOCK_SIGNA", settings.mock_signa),
             ("MOCK_TMSEARCH", settings.mock_tmsearch),
             ("MOCK_SERPER", settings.mock_serper),
+            ("MOCK_ECOURTS", settings.mock_ecourts),
         )
         if on
     ]
@@ -507,6 +526,11 @@ def validate_runtime_settings(settings: Settings) -> None:
     if backend == "s3" and not settings.s3_bucket:
         problems.append("set S3_BUCKET (required when STORAGE_BACKEND=s3)")
 
+    # With the gate on and no key every court call fails auth and blocks the provider.
+    if settings.court_sync_enabled and not settings.mock_ecourts and not settings.ecourts_api_key:
+        problems.append("set ECOURTS_API_KEY (required when COURT_SYNC_ENABLED is on)")
+    if not settings.ecourts_base_url.lower().startswith("https://"):
+        problems.append("ECOURTS_BASE_URL must be https")
     # When DocuSign is live (not mocked) the Connect webhook MUST verify its
     # HMAC signature, otherwise anyone can forge envelope status callbacks.
     if not settings.mock_docusign and not settings.docusign_connect_hmac_key:

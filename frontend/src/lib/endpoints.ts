@@ -1,5 +1,5 @@
 // Typed endpoint functions, grouped by backend module.
-import { apiFetch, apiDownload } from "./api";
+import { apiFetch, apiDownload, apiBlob } from "./api";
 import type {
   RequestSummary,
   ContractTypeOption,
@@ -69,9 +69,6 @@ import type {
   JobStatus,
   LifecycleOptionsResponse,
   Notification,
-  Notice,
-  NoticeExtraction,
-  NoticeReminderRun,
   NoticeSummary,
   Obligation,
   ObligationSummary,
@@ -182,6 +179,62 @@ import type {
   ChainInstanceStatus,
   ChainApprovalMode,
   ChainStepType,
+  CourtAdminOverview,
+  CourtRefreshStaleResult,
+  CourtCandidate,
+  CourtFactsRequest,
+  CourtHistory,
+  CourtOrder,
+  CourtPanel,
+  CourtProviderStatus,
+  CourtRefreshResponse,
+  CourtRun,
+  CourtSearchRequest,
+  CourtSettingsPatch,
+  DeadlinePreview,
+  DeadlinePreviewRequest,
+  ISODate,
+  ID,
+  NoticeAssignees,
+  NoticeCategory,
+  NoticeCategoryCreate,
+  NoticeCategoryPatch,
+  NoticeDetail,
+  SettlementOfferRequest,
+  NoticeListParams,
+  CaseListParams,
+  WeekParams, NoticePeriod, Portfolio, QuarterlyReport, NoticeDepartmentView, DeptViewer, DeptViewerCreate, NoticeWeek, FixList, HearingList, HearingCreate, OutcomeRequest, ReviewUpdatesRequest, BulkRequest, BulkResult,
+  CaseListResponse,
+  WorkflowListParams,
+  WorkflowListResponse,
+  DocumentPatch,
+  DiscoveryStart,
+  DiscoveryParams,
+  DiscoveryResponse,
+  IdentifiedCase,
+  DecisionRequest,
+  ConfirmResult,
+  ThresholdPair,
+  IdentificationSettings,
+  IdentificationSettingsPatch,
+  NoticeListResponse,
+  NoticeOutgoingCreate,
+  NoticePatch,
+  NoticeReceivedVia,
+  NoticeReviewSubmit,
+  NoticeRoutingRule,
+  NoticeRoutingRuleCreate,
+  NoticeRoutingRulePatch,
+  NoticeEntitiesOverview,
+  NoticeLegalRequests,
+  NoticeLegalRequest,
+  LegalRequestCreate,
+  StepCompleteRequest,
+  ReassignRequest,
+  ResponseRecord,
+  SearchNamesEntity,
+  AliasSuggestions,
+  SearchNamesSaved,
 } from "./types";
 
 const qs = (params: Record<string, unknown>) => {
@@ -1178,45 +1231,162 @@ export const signaturesApi = {
 
 // ---- Obligations ---------------------------------------------------------
 export const noticesApi = {
-  list: (
-    params: {
-      status_filter?: string; direction?: string; notice_type?: string;
-      owner_user_id?: string; contract_id?: string; overdue_only?: boolean; q?: string;
-    } = {},
-  ) => apiFetch<Notice[]>(`/notices${qs(params)}`),
+  list: (params: NoticeListParams = {}) => apiFetch<NoticeListResponse>(`/notices${qs(params as Record<string, unknown>)}`),
   summary: () => apiFetch<NoticeSummary>("/notices/summary"),
-  /** Chase this org's near/past-deadline notices now. The nightly Celery sweep
-   *  does the same across every org; this is the manual equivalent. */
-  runReminders: () =>
-    apiFetch<NoticeReminderRun>("/notices/run-reminders", { method: "POST" }),
-  get: (id: string) => apiFetch<Notice>(`/notices/${id}`),
-  create: (payload: Record<string, unknown>) =>
-    apiFetch<Notice>("/notices", { method: "POST", body: payload }),
-  update: (id: string, payload: Record<string, unknown>) =>
-    apiFetch<Notice>(`/notices/${id}`, { method: "PATCH", body: payload }),
-  setStatus: (id: string, payload: { status: string; note?: string; response_summary?: string }) =>
-    apiFetch<Notice>(`/notices/${id}/status`, { method: "POST", body: payload }),
-  addNote: (id: string, body: string) =>
-    apiFetch<Notice>(`/notices/${id}/notes`, { method: "POST", body: { body } }),
-  remove: (id: string) => apiFetch<void>(`/notices/${id}`, { method: "DELETE" }),
-  /** Reads a notice document and proposes field values. Creates nothing. */
-  extract: (file: File) => {
+  cases: (params: CaseListParams = {}) => apiFetch<CaseListResponse>(`/notices/cases${qs(params as Record<string, unknown>)}`),
+  week: (p: WeekParams = {}) => apiFetch<NoticeWeek>(`/notices/week${qs(p as Record<string, unknown>)}`),
+  fix: () => apiFetch<FixList>("/notices/fix"),
+  portfolio: (period: NoticePeriod = "90d") => apiFetch<Portfolio>(`/notices/portfolio${qs({ period })}`),
+  quarterlyReport: (quarter: string) => apiFetch<QuarterlyReport>(`/notices/reports/quarterly${qs({ quarter })}`),
+  downloadQuarterlyXlsx: (quarter: string) =>
+    apiDownload(`/notices/reports/quarterly${qs({ quarter, format: "xlsx" })}`, `notices-${quarter}.xlsx`),
+  department: () => apiFetch<NoticeDepartmentView>("/notices/department"),
+  deptViewers: () => apiFetch<DeptViewer[]>("/notices/admin/department-viewers"),
+  addDeptViewer: (b: DeptViewerCreate) => apiFetch<DeptViewer>("/notices/admin/department-viewers", { method: "POST", body: b }),
+  removeDeptViewer: (id: ID) => apiFetch<void>(`/notices/admin/department-viewers/${id}`, { method: "DELETE" }),
+  departments: () => apiFetch<string[]>("/notices/departments"),
+  hearings: (id: ID) => apiFetch<HearingList>(`/notices/${id}/hearings`),
+  addHearing: (id: ID, b: HearingCreate) => apiFetch<HearingList>(`/notices/${id}/hearings`, { method: "POST", body: b }),
+  recordOutcome: (id: ID, hid: ID, b: OutcomeRequest) =>
+    apiFetch<HearingList>(`/notices/${id}/hearings/${hid}/outcome`, { method: "POST", body: b }),
+  reviewUpdates: (id: ID, b: ReviewUpdatesRequest) =>
+    apiFetch<NoticeDetail>(`/notices/${id}/court-updates/review`, { method: "POST", body: b }),
+  bulk: (b: BulkRequest) => apiFetch<BulkResult>("/notices/bulk", { method: "POST", body: b }),
+  workflows: (params: WorkflowListParams = {}) => apiFetch<WorkflowListResponse>(`/notices/workflows${qs(params as Record<string, unknown>)}`),
+  setDocumentDate: (id: ID, docId: ID, payload: DocumentPatch) =>
+    apiFetch<NoticeDetail>(`/notices/${id}/documents/${docId}`, { method: "PATCH", body: payload }),
+  searchNames: {
+    list: () => apiFetch<SearchNamesEntity[]>("/notices/search-names"),
+    resolve: (name: string) =>
+      apiFetch<{ entity: SearchNamesEntity | null; normalized: string }>("/notices/search-names/resolve", { method: "POST", body: { name } }),
+    createEntity: (name: string) =>
+      apiFetch<SearchNamesEntity>("/notices/search-names/entities", { method: "POST", body: { name } }),
+    suggest: (entityId: string) =>
+      apiFetch<AliasSuggestions>(`/notices/search-names/${entityId}/suggest`, { method: "POST" }),
+    save: (entityId: string, aliases: string[]) =>
+      apiFetch<SearchNamesSaved>(`/notices/search-names/${entityId}`, { method: "PUT", body: { aliases } }),
+  },
+  entities: () => apiFetch<NoticeEntitiesOverview>("/notices/entities"),
+  searchEntity: (entityId: ID) => apiFetch<DiscoveryStart>(`/notices/entities/${entityId}/search`, { method: "POST" }),
+  legalRequests: (id: ID) => apiFetch<NoticeLegalRequests>(`/notices/${id}/legal-requests`),
+  askLegal: (id: ID, payload: LegalRequestCreate) =>
+    apiFetch<NoticeLegalRequest>(`/notices/${id}/legal-requests`, { method: "POST", body: payload }),
+  completeStep: (id: ID, stepId: string, payload: StepCompleteRequest) =>
+    apiFetch<NoticeDetail>(`/notices/${id}/steps/${stepId}/complete`, { method: "POST", body: payload }),
+  settlementOffer: (id: ID, b: SettlementOfferRequest) =>
+    apiFetch<NoticeDetail>(`/notices/${id}/settlement-offer`, { method: "POST", body: b }),
+  assignees: () => apiFetch<NoticeAssignees>("/notices/assignees"),
+  categories: () => apiFetch<NoticeCategory[]>("/notices/categories"),
+  upload: (file: File, fields: { received_via: NoticeReceivedVia; received_on: ISODate; served_on?: ISODate }) => {
     const form = new FormData();
     form.append("file", file);
-    return apiFetch<NoticeExtraction>("/notices/extract", { method: "POST", form });
+    form.append("received_via", fields.received_via);
+    form.append("received_on", fields.received_on);
+    if (fields.served_on) form.append("served_on", fields.served_on);
+    return apiFetch<NoticeDetail>("/notices/upload", { method: "POST", form });
   },
-  addDocument: (id: string, file: File) => {
+  createOutgoing: (payload: NoticeOutgoingCreate) =>
+    apiFetch<NoticeDetail>("/notices/outgoing", { method: "POST", body: payload }),
+  previewDeadline: (payload: DeadlinePreviewRequest) =>
+    apiFetch<DeadlinePreview>("/notices/deadline-preview", { method: "POST", body: payload }),
+  get: (id: ID) => apiFetch<NoticeDetail>(`/notices/${id}`),
+  update: (id: ID, payload: NoticePatch) =>
+    apiFetch<NoticeDetail>(`/notices/${id}`, { method: "PATCH", body: payload }),
+  remove: (id: ID) => apiFetch<void>(`/notices/${id}`, { method: "DELETE" }),
+  attach: (id: ID, file: File) => {
     const form = new FormData();
     form.append("file", file);
-    return apiFetch<Notice>(`/notices/${id}/documents`, { method: "POST", form });
+    return apiFetch<NoticeDetail>(`/notices/${id}/documents`, { method: "POST", form });
   },
-  deleteDocument: (id: string, documentId: string) =>
-    apiFetch<Notice>(`/notices/${id}/documents/${documentId}`, { method: "DELETE" }),
-  /** Draft a reply from the notice + its attachments. Stored, never sent. */
-  draftResponse: (id: string) =>
-    apiFetch<Notice>(`/notices/${id}/draft-response`, { method: "POST" }),
-  escalate: (id: string, payload: { reason: string; type_label?: string; priority?: string }) =>
-    apiFetch<Notice>(`/notices/${id}/escalate`, { method: "POST", body: payload }),
+  documentBlob: (id: ID, docId: ID) => apiBlob(`/notices/${id}/documents/${docId}/content`),
+  downloadDocument: (id: ID, docId: ID, name: string) =>
+    apiDownload(`/notices/${id}/documents/${docId}/content?download=true`, name),
+  review: (id: ID, payload: NoticeReviewSubmit) =>
+    apiFetch<NoticeDetail>(`/notices/${id}/review`, { method: "POST", body: payload }),
+  legalHold: (id: ID, on: boolean) =>
+    apiFetch<NoticeDetail>(`/notices/${id}/legal-hold`, { method: "POST", body: { on } }),
+  readAgain: (id: ID) => apiFetch<NoticeDetail>(`/notices/${id}/read-again`, { method: "POST" }),
+  acknowledge: (id: ID) => apiFetch<NoticeDetail>(`/notices/${id}/acknowledge`, { method: "POST" }),
+  reassign: (id: ID, payload: ReassignRequest) =>
+    apiFetch<NoticeDetail>(`/notices/${id}/reassign`, { method: "POST", body: payload }),
+  draftReply: (id: ID) => apiFetch<NoticeDetail>(`/notices/${id}/draft-reply`, { method: "POST" }),
+  recordResponse: (id: ID, payload: ResponseRecord) =>
+    apiFetch<NoticeDetail>(`/notices/${id}/response`, { method: "POST", body: payload }),
+  escalate: (id: ID, payload: { reason: string }) =>
+    apiFetch<NoticeDetail>(`/notices/${id}/escalate`, { method: "POST", body: payload }),
+  notOurs: (id: ID, payload: { reason: string }) =>
+    apiFetch<NoticeDetail>(`/notices/${id}/not-ours`, { method: "POST", body: payload }),
+  moveToIntake: (id: ID, payload: { note?: string }) =>
+    apiFetch<NoticeDetail>(`/notices/${id}/move-to-intake`, { method: "POST", body: payload }),
+  close: (id: ID, payload: { note?: string }) =>
+    apiFetch<NoticeDetail>(`/notices/${id}/close`, { method: "POST", body: payload }),
+  markSent: (id: ID, payload: { sent_on: ISODate }) =>
+    apiFetch<NoticeDetail>(`/notices/${id}/mark-sent`, { method: "POST", body: payload }),
+  clearDuplicate: (id: ID) => apiFetch<NoticeDetail>(`/notices/${id}/duplicate/clear`, { method: "POST" }),
+  setLegalHold: (id: ID, payload: { on: boolean }) =>
+    apiFetch<NoticeDetail>(`/notices/${id}/legal-hold`, { method: "POST", body: payload }),
+  addDeadline: (id: ID, payload: { due_date: ISODate; title: string }) =>
+    apiFetch<NoticeDetail>(`/notices/${id}/deadlines`, { method: "POST", body: payload }),
+  confirmDeadline: (id: ID, deadlineId: ID) =>
+    apiFetch<NoticeDetail>(`/notices/${id}/deadlines/${deadlineId}/confirm`, { method: "POST" }),
+  replaceDeadline: (id: ID, deadlineId: ID, payload: { due_date: ISODate; note: string }) =>
+    apiFetch<NoticeDetail>(`/notices/${id}/deadlines/${deadlineId}/replace`, { method: "POST", body: payload }),
+  cancelDeadline: (id: ID, deadlineId: ID, payload: { reason: string }) =>
+    apiFetch<NoticeDetail>(`/notices/${id}/deadlines/${deadlineId}/cancel`, { method: "POST", body: payload }),
+};
+
+export const courtApi = {
+  panel: (noticeId: ID) => apiFetch<CourtPanel>(`/notices/${noticeId}/court`),
+  history: (noticeId: ID, page = 1) =>
+    apiFetch<CourtHistory>(`/notices/${noticeId}/court/history${qs({ page })}`),
+  run: (noticeId: ID, runId: ID) => apiFetch<CourtRun>(`/notices/${noticeId}/court/runs/${runId}`),
+  refresh: (noticeId: ID) =>
+    apiFetch<CourtRefreshResponse>(`/notices/${noticeId}/court/refresh`, { method: "POST" }),
+  search: (noticeId: ID, payload: CourtSearchRequest) =>
+    apiFetch<CourtCandidate[]>(`/notices/${noticeId}/court/search`, { method: "POST", body: payload }),
+  link: (noticeId: ID, candidateId: ID) =>
+    apiFetch<CourtPanel>(`/notices/${noticeId}/court/link`, { method: "POST", body: { candidate_id: candidateId } }),
+  unlink: (noticeId: ID, note?: string) =>
+    apiFetch<CourtPanel>(`/notices/${noticeId}/court/unlink`, { method: "POST", body: { note } }),
+  leaveUnlinked: (noticeId: ID, note?: string) =>
+    apiFetch<CourtPanel>(`/notices/${noticeId}/court/leave-unlinked`, { method: "POST", body: { note } }),
+  enterFacts: (noticeId: ID, payload: CourtFactsRequest) =>
+    apiFetch<CourtPanel>(`/notices/${noticeId}/court/facts`, { method: "POST", body: payload }),
+  /** Downloads the order from the court record once (paid, can take minutes), stores it and starts AI reading. */
+  fetchOrderDocument: (noticeId: ID, orderId: ID) =>
+    apiFetch<CourtOrder>(`/notices/${noticeId}/court/orders/${orderId}/document`, { method: "POST" }),
+  orderBlob: (noticeId: ID, orderId: ID) => apiBlob(`/notices/${noticeId}/court/orders/${orderId}/document/content`),
+  discovery: (params: DiscoveryParams = {}) => apiFetch<DiscoveryResponse>(`/notices/discovery${qs(params as Record<string, unknown>)}`),
+  discoveryCase: (candidateId: ID) => apiFetch<IdentifiedCase>(`/notices/discovery/${candidateId}`),
+  confirmCase: (candidateId: ID, payload: DecisionRequest = {}) =>
+    apiFetch<ConfirmResult>(`/notices/discovery/${candidateId}/confirm`, { method: "POST", body: payload }),
+  rejectCase: (candidateId: ID, payload: DecisionRequest = {}) =>
+    apiFetch<IdentifiedCase>(`/notices/discovery/${candidateId}/reject`, { method: "POST", body: payload }),
+  identificationSettings: (preview: Partial<ThresholdPair> = {}) =>
+    apiFetch<IdentificationSettings>(`/notices/court/identification${qs(preview as Record<string, unknown>)}`),
+  saveIdentificationSettings: (payload: IdentificationSettingsPatch) =>
+    apiFetch<IdentificationSettings>("/notices/court/identification", { method: "PATCH", body: payload }),
+};
+
+export const noticeAdminApi = {
+  createCategory: (p: NoticeCategoryCreate) =>
+    apiFetch<NoticeCategory>("/notices/categories", { method: "POST", body: p }),
+  updateCategory: (id: ID, p: NoticeCategoryPatch) =>
+    apiFetch<NoticeCategory>(`/notices/categories/${id}`, { method: "PATCH", body: p }),
+  reorderCategories: (ids: ID[]) =>
+    apiFetch<NoticeCategory[]>("/notices/categories/reorder", { method: "POST", body: { ids } }),
+  rules: () => apiFetch<NoticeRoutingRule[]>("/notices/routing-rules"),
+  createRule: (p: NoticeRoutingRuleCreate) =>
+    apiFetch<NoticeRoutingRule>("/notices/routing-rules", { method: "POST", body: p }),
+  updateRule: (id: ID, p: NoticeRoutingRulePatch) =>
+    apiFetch<NoticeRoutingRule>(`/notices/routing-rules/${id}`, { method: "PATCH", body: p }),
+  reorderRules: (ids: ID[]) =>
+    apiFetch<NoticeRoutingRule[]>("/notices/routing-rules/reorder", { method: "POST", body: { ids } }),
+  courtOverview: () => apiFetch<CourtAdminOverview>("/notices/court/admin"),
+  updateCourtSettings: (p: CourtSettingsPatch) =>
+    apiFetch<CourtAdminOverview>("/notices/court/settings", { method: "PATCH", body: p }),
+  providerCheck: () => apiFetch<CourtProviderStatus>("/notices/court/provider-check", { method: "POST" }),
+  refreshStale: () => apiFetch<CourtRefreshStaleResult>("/notices/court/refresh-stale", { method: "POST" }),
 };
 
 export const obligationsApi = {

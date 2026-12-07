@@ -1,7 +1,4 @@
-"""FastAPI-native dependency provider for the notices module.
-
-Part of the DI migration (see backend/DI_MIGRATION.md).
-"""
+"""FastAPI dependency provider for the notices module (DI migration, see backend/DI_MIGRATION.md)."""
 
 from fastapi import Depends
 from sqlalchemy.orm import Session
