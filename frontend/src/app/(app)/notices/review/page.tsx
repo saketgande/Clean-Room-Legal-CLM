@@ -14,7 +14,7 @@ import { ReviewCase } from "./_review-case";
 
 type Sort = { key: "score" | "filed"; asc: boolean };
 /** Sorted copy; a case with no filing date goes last either way. */
-export function sortQueue(items: IdentifiedCase[], sort: Sort): IdentifiedCase[] {
+function sortQueue(items: IdentifiedCase[], sort: Sort): IdentifiedCase[] {
   const v = (c: IdentifiedCase) => (sort.key === "score" ? c.score : c.filing_date);
   return [...items].sort((a, b) => {
     const x = v(a), y = v(b);

@@ -36,7 +36,7 @@ const parts = (iso: string) => { const d = new Date(iso + "T00:00:00Z"); return 
 const text = (v: unknown) => (v == null || v === "" ? "" : typeof v === "string" ? v : JSON.stringify(v));
 
 /** A court change as a sentence a person would say: an order by its description, else what changed. */
-export function updateSentence(u: CourtUpdate): string {
+function updateSentence(u: CourtUpdate): string {
   const to = text(u.new_value);
   if (u.kind === "decided") return "Decided";
   if (u.kind === "order") return courtWords(to) || "New order";

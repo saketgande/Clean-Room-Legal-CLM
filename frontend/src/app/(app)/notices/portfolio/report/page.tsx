@@ -12,7 +12,7 @@ import { noticesApi } from "@/lib/endpoints";
 import { NoticesHeader } from "../../_header";
 import { PillBars } from "../_charts";
 
-export function currentQuarter(d = new Date()) {
+function currentQuarter(d = new Date()) {
   return `${d.getFullYear()}-Q${Math.floor(d.getMonth() / 3) + 1}`;
 }
 function recentQuarters(n = 8) {

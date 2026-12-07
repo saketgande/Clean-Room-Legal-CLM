@@ -252,9 +252,11 @@ def test_runtime_settings_reject_unparseable_intake_limit_in_prod():
 
 def test_court_sync_on_without_a_key_refused_in_production():
     """Gate on with no key would fail every provider call and block the provider on auth."""
+    # CI has no .env, so the passing config names its own email sender.
+    mail = dict(resend_api_key="re_test_key", resend_from_email="legal@clm.acme.test")
     with pytest.raises(RuntimeError, match="ECOURTS_API_KEY"):
-        validate_runtime_settings(_prod_settings(court_sync_enabled=True, ecourts_api_key=None))
-    validate_runtime_settings(_prod_settings(court_sync_enabled=True, ecourts_api_key="k"))
+        validate_runtime_settings(_prod_settings(court_sync_enabled=True, ecourts_api_key=None, **mail))
+    validate_runtime_settings(_prod_settings(court_sync_enabled=True, ecourts_api_key="k", **mail))
 
 
 def test_non_https_ecourts_base_url_refused_in_production():

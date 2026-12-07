@@ -244,7 +244,7 @@ const RULING: { key: "in_favour" | "against" | "partly" | "neutral" | "not_recor
 ];
 
 /** Grouped columns per quarter (recharts); the sr-only table carries the same figures. */
-export function Trend({ trend }: { trend: Portfolio["trend"] }) {
+function Trend({ trend }: { trend: Portfolio["trend"] }) {
   return (
     <Section title="Last 8 quarters" icon={<BarChart3 size={14} strokeWidth={2} />} tone="brand">
       <div className="space-y-4 p-4">
@@ -303,7 +303,7 @@ function Quality({ p, open }: { p: Portfolio; open: number }) {
   );
 }
 
-export function PortfolioView({ p, w, period, setPeriod }: { p: Portfolio; w: NoticeWeek; period: NoticePeriod; setPeriod: (x: NoticePeriod) => void }) {
+function PortfolioView({ p, w, period, setPeriod }: { p: Portfolio; w: NoticeWeek; period: NoticePeriod; setPeriod: (x: NoticePeriod) => void }) {
   const open = (w.metrics.side.us ?? 0) + (w.metrics.side.them ?? 0);
   const rated = p.matrix.some((m) => m.department !== null || m.high + m.medium + m.low > 0);
   return (
