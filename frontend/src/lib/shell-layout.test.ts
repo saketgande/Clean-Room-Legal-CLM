@@ -9,13 +9,13 @@ describe("needsOldChrome", () => {
   });
 
   it("still pads the pages that were already padded", () => {
-    for (const path of ["/admin", "/admin/users", "/jobs", "/notifications", "/notices/n-1", "/tabular-reviews/t-1", "/playbooks/p-1"]) {
+    for (const path of ["/admin", "/admin/users", "/jobs", "/notifications", "/notices", "/notices/n-1", "/tabular-reviews/t-1", "/playbooks/p-1"]) {
       expect(needsOldChrome(path), path).toBe(true);
     }
   });
 
   it("leaves the full-screen and redesigned pages alone", () => {
-    for (const path of ["/", "/intake", "/my-work", "/contracts", "/contracts/c-1", "/brain", "/playbooks/build", "/notices", "/tabular-reviews", "/renewals", "/signatures", "/workflow-builder/f-1"]) {
+    for (const path of ["/", "/intake", "/my-work", "/contracts", "/contracts/c-1", "/brain", "/playbooks/build", "/tabular-reviews", "/renewals", "/signatures", "/workflow-builder/f-1"]) {
       expect(needsOldChrome(path), path).toBe(false);
     }
   });

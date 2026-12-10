@@ -113,7 +113,7 @@ SCREEN_CATALOG: list[tuple[str, str, str, str, frozenset[str] | None, frozenset[
         "Notices",
         "Lifecycle",
         "/notices",
-        frozenset({"notice:read"}),
+        frozenset({"notice:read", "notice:assigned"}),
         frozenset({"notice:create", "notice:update", "admin_panel:access"}),
     ),
     (
@@ -121,7 +121,7 @@ SCREEN_CATALOG: list[tuple[str, str, str, str, frozenset[str] | None, frozenset[
         "Notice detail",
         "Lifecycle",
         "/notices/[id]",
-        frozenset({"notice:read"}),
+        frozenset({"notice:read", "notice:assigned"}),
         frozenset({"notice:create", "notice:update", "admin_panel:access"}),
     ),
     ("renewals", "Renewals", "Lifecycle", "/renewals", frozenset({"contract:read"}), frozenset({"contract:renew"})),

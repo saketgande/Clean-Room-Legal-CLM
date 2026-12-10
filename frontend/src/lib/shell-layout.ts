@@ -10,7 +10,7 @@ const OLD_STYLE_PAGES = [
   "/admin",
   "/jobs",
   "/notifications",
-  "/notices/",
+  "/notices",
   "/tabular-reviews/",
   "/org-structure",
   "/screen-access",

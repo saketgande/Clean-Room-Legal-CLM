@@ -20,12 +20,7 @@ from app.ai.output_format import _types
 from app.ai.output_format.email_triage import CATEGORIES, EmailTriageOutput
 from app.ai.output_format.intake_form_read import IntakeFormReadOutput
 from app.ai.output_format.litigation_intake import LitigationIntakeOutput
-from app.ai.output_format.notice_extraction import (
-    NOTICE_TYPES,
-    PERIOD_UNITS,
-    RUNS_FROM,
-    NoticeExtractionOutput,
-)
+from app.ai.output_format.notice_extraction import NoticeExtractionOutput
 from app.ai.prompt_versions import DEFAULT_SKILL_PROMPTS
 
 FIX = pathlib.Path(__file__).parent / "fixtures"
@@ -144,11 +139,7 @@ def test_email_categories_and_form_read_mismatch_keys_are_unchanged():
 # --- copied lists match the lists the code really uses ----------------------------------------------
 def test_copied_vocabularies_match_the_modules_that_use_them():
     from app.intake import email_triage_agent
-    from app.notices import extraction
-    from app.notices.models import NOTICE_TYPES as DB_NOTICE_TYPES
 
-    assert NOTICE_TYPES == DB_NOTICE_TYPES
-    assert PERIOD_UNITS == extraction.PERIOD_UNITS and RUNS_FROM == extraction.RUNS_FROM
     assert CATEGORIES == email_triage_agent._CATEGORIES
 
 
@@ -161,15 +152,6 @@ def test_real_answers_validate_and_round_trip():
     assert NoticeExtractionOutput.model_validate(NOTICE).model_dump(mode="json")["notice_date"] == "2026-11-02"
     assert EmailTriageOutput.model_validate(EMAIL).model_dump(mode="json") == EMAIL
     assert IntakeFormReadOutput.model_validate(FORM).model_dump(mode="json") == FORM
-
-
-def test_the_notice_deadline_reading_still_feeds_the_deadline_cleaner():
-    from app.notices.extraction import clean_deadline
-
-    data = NoticeExtractionOutput.model_validate(NOTICE).model_dump(mode="json")
-    cleaned = clean_deadline(data["deadline"], text=data["demanded_action"])
-    assert cleaned["stated"] is True and cleaned["period_count"] == 15
-    assert cleaned["period_unit"] == "days" and cleaned["runs_from"] == "receipt"
 
 
 def test_a_stated_calendar_date_comes_through_as_text_the_cleaner_expects():
@@ -253,7 +235,7 @@ def test_shared_types_behave_as_documented():
 # --- registry, prompt versions and prompts ----------------------------------------------------------
 def test_registered_with_their_models_and_new_prompt_version():
     expect = {
-        "litigation_intake_agent": LitigationIntakeOutput, "notice_extraction_agent": NoticeExtractionOutput,
+        "litigation_intake_agent": LitigationIntakeOutput,
         "email_triage_agent": EmailTriageOutput, "intake_form_read": IntakeFormReadOutput,
     }
     for key, model in expect.items():
@@ -264,7 +246,6 @@ def test_registered_with_their_models_and_new_prompt_version():
 
 @pytest.mark.parametrize("key,ghosts", [
     ("litigation_intake_agent", ("outside_counsel_likely_needed", "immediate_actions", "matter_status")),
-    ("notice_extraction_agent", ("notice_direction", "date_received", "service_address", "key_allegations")),
     ("email_triage_agent", ('"signals"', '"reason"')),
     ("intake_form_read", ("bespoke_asks:", "negotiation_points:")),
 ])

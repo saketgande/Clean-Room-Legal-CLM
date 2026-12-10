@@ -40,7 +40,7 @@ export interface IntakeWorkflowStep {
 export interface LegalEntity {
   id: ID; name: string; jurisdiction: string | null; registered_address: string | null;
   authorised_signatory: string | null; active: boolean; source: string; external_ref: string | null;
-  created_at: string; updated_at: string;
+  created_at: string; updated_at: string; aliases: string[];
 }
 /** The other side of an agreement. */
 export interface Counterparty {
@@ -280,6 +280,7 @@ export interface IntakeTeamMember {
   id?: ID; user_id: ID; name?: string; capacity: number; active: boolean; open_count?: number;
   /** Approval authority in plain words (Admin → Authority); absent when no policy exists. */
   approve_limit?: string | null;
+  is_lead?: boolean;
 }
 export interface IntakeTeam {
   id: ID; key: string; name: string; description: string | null; active: boolean;
@@ -2184,155 +2185,379 @@ export interface IntegrationTestResponse {
 
 export interface IntakeParty { name: string; role: string; is_person?: boolean; }
 
-// ---- Notice register -------------------------------------------------------
-// `deadline_posture` is derived server-side on every read (never stored), so it
-// can't go stale against the statutory clock. 'met' = answered or closed.
+// ---- Legal notices + court sync (spec 018) ------------------------------
 export type NoticeDirection = "received" | "sent";
-export type NoticeStatus = "draft" | "open" | "responded" | "escalated" | "closed";
-export type NoticeDeadlinePosture = "none" | "needs_date" | "on_track" | "at_risk" | "overdue" | "met";
+export type NoticeStatus = "draft" | "open" | "acknowledged" | "responded" | "escalated" | "closed";
+export type NoticeClosureReason = "closed" | "not_ours" | "moved_to_intake" | "decided";
+export type NoticeSource = "upload" | "email" | "discovery" | "outgoing";
+export type NoticeReceivedVia = "courier" | "process_server" | "post" | "email" | "hand" | "other";
+export type NoticePriority = "Critical" | "High" | "Medium" | "Low";
+export type NoticeReviewState = "reading" | "matching" | "needs_review" | "passed" | "reviewed" | "not_applicable";
+export type NoticeCheckKey = "reading" | "entity" | "category" | "deadline" | "court_case";
+export type NoticeTab = "open" | "needs_review" | "confirm_match" | "closed" | "all" | "mine" | "to_check";
+export type NoticeRaisedBy = "us" | "them";
+export type NoticeRaisedBySource = "auto" | "person";
+export type NoticeSort = "newest" | "deadline" | "priority";
+export type NoticeStepKey =
+  | "received" | "ai_read" | "check_details" | "assign" | "acknowledge" | "paper_notice"
+  | "notice_sent" | "response_recorded" | "hearings" | "close";
+export type NoticeStepState = "done" | "now" | "next" | "skipped";
+export type NoticeNowAction =
+  | "review" | "reassign" | "acknowledge" | "complete_step" | "approve_step"
+  | "mark_sent" | "record_response" | "open_court" | "close";
+export type LegalNeed = "advice" | "draft_reply" | "represent" | "other";
+export type CourtLevel = "SC" | "HC" | "DC" | "TRIBUNAL";
+export type CourtMatchState =
+  | "none" | "queued" | "waiting_refresh" | "linked" | "needs_confirmation" | "left_unlinked" | "unavailable";
+export type CourtMatchMethod = "cnr_verified" | "case_number_match" | "single_name_match" | "confirmed_by_person" | "auto_identified";
+export type CourtSyncState = "not_verified" | "ok" | "stale" | "failing";
+export type CourtCheckFrequency = "daily" | "weekly" | "stopped";
+export type NoticeDeadlineKind = "notice" | "hearing" | "order" | "person";
+export type NoticeDeadlineSourceKind = "notice_wording" | "order_wording" | "court_record" | "person";
+export type NoticeDeadlineState = "active" | "superseded" | "cancelled";
+export type NoticeReminderStage = "t7" | "t3" | "due" | "overdue";
+export type AiConfidence = "high" | "medium" | "low";
+export type CourtPartyRole =
+  | "petitioner" | "respondent" | "complainant" | "accused" | "applicant" | "appellant" | "other";
+export type NoticeAction =
+  | "edit" | "attach_document" | "review" | "read_again" | "acknowledge" | "reassign" | "draft_reply"
+  | "record_response" | "escalate" | "not_ours" | "move_to_intake" | "close" | "mark_sent"
+  | "add_deadline" | "confirm_deadline" | "clear_duplicate" | "link_case" | "refresh_court"
+  | "enter_court_facts" | "legal_hold" | "delete" | "review_updates" | "record_outcome" | "add_hearing" | "record_settlement_offer";
+export type CourtValueLabel = "court_record" | "entered_by" | "not_verified";
+export type CourtRunTrigger = "schedule" | "manual" | "match" | "final_check" | "link";
+export type CourtRunStatus = "queued" | "refreshing" | "reading" | "done" | "failed";
+export type CourtErrorCode =
+  | "CASE_NOT_FOUND" | "OUT_OF_CREDITS" | "RATE_LIMITED" | "AUTH_FAILED" | "PROVIDER_DOWN"
+  | "REFRESH_TIMEOUT" | "FORMAT_CHANGED" | "GATE_CLOSED" | "BLOCKED";
+export type CourtSpendPurpose =
+  | "match" | "schedule" | "manual" | "final_check" | "link" | "discovery" | "order_text" | "provider_check";
 
-/** The notice's deadline wording as /notices/extract read it — the model copies
- *  words only; code (server, and the form's live preview) counts the date. */
-export interface NoticeDeadlineFacts {
-  stated: boolean;
-  explicit_date: ISODate | null;
-  period_count: number | null;
-  period_unit: "days" | "business_days" | "weeks" | "months" | null;
-  runs_from: "notice_date" | "receipt" | "other" | null;
-  runs_from_text: string | null;
-  quote: string | null;
-  /** "clear days": the count ends one day earlier (the safe side). */
-  clear_days?: boolean;
+export interface NamedRef { id: ID; name: string }
+export interface NoticeRefLink { id: ID; ref: string }
+export interface CourtParty { name: string; role: CourtPartyRole }
+
+export interface NoticeCategory {
+  id: ID; key: string; name: string; description: string | null; active: boolean; sort_order: number /* int */;
 }
+export interface NoticeCategoryRef { id: ID; key: string; name: string; active: boolean }
 
-/** How response_due_date was worked out (notice.deadline_basis). */
-export interface NoticeDeadlineBasis {
-  facts: NoticeDeadlineFacts | null;
-  set_by: "document" | "person";
-  due: ISODate | null;
-  formula: string | null;
-  reason: string | null;
-  needs_person: boolean;
-  confirmed_by: ID | null;
-  confirmed_at: string | null;
-  needs_reconfirm: boolean;
-  /** The recount after the notice/received date moved under a confirmed date.
-   *  response_due_date keeps the confirmed date until a person accepts this. */
-  recomputed?: {
-    due: ISODate | null;
-    formula: string | null;
-    reason: string | null;
-    needs_person: boolean;
-  } | null;
+export interface NoticeDeadlineSummary {
+  id: ID; kind: NoticeDeadlineKind; due_date: ISODate; source_label: string;
+  needs_confirmation: boolean; days_to_due: number /* int, negative = overdue */;
 }
-
-export interface NoticeEvent {
-  id: ID;
-  kind:
-    | "filed" | "assigned" | "status_changed" | "responded" | "escalated" | "closed" | "note"
-    | "reminded" | "deadline_changed" | "deadline_confirmed";
-  body: string | null;
-  actor_user_id: ID | null;
-  actor_name: string | null;
-  created_at: string;
+export interface NoticeCourtSummary {
+  court_case_id: ID; provider_case_id: string; court_level: CourtLevel | null; status: string | null;
+  sync_state: CourtSyncState; next_hearing_date: ISODate | null; last_success_at: ISODateTime | null;
+  court_name: string | null; case_number: string | null; case_type: string | null;
 }
-
-export interface Notice {
-  id: ID;
-  ref: string;
-  direction: NoticeDirection;
-  notice_type: string;
-  subject: string;
-  description: string;
-  counterparty_name: string;
-  counterparty_ref: string | null;
-  contract_id: ID | null;
-  contract_title: string | null;
-  notice_date: ISODate | null;
-  received_at: ISODate | null;
-  response_due_date: ISODate | null;
-  status: NoticeStatus;
-  priority: string;
-  owner_user_id: ID | null;
-  owner_name: string | null;
-  responded_at: string | null;
-  response_summary: string | null;
-  closed_at: string | null;
-  created_at: string;
-  updated_at: string;
-  deadline_posture: NoticeDeadlinePosture;
-  deadline_basis: NoticeDeadlineBasis | null;
-  days_to_due: number | null;
-  /** Most urgent reminder already sent to the owner — so you can see whether
-   *  anyone was actually told before a deadline lapsed. */
-  last_reminder_stage: "t7" | "t3" | "due" | "overdue" | null;
-  last_reminder_at: string | null;
-  /** AI-drafted reply awaiting a lawyer's edit. A proposal — `response_summary`
-   *  is the record of what was actually sent. */
-  draft_response: string | null;
-  draft_response_at: string | null;
-  /** Set once escalated: the linked intake ticket that carries routing, SLA and
-   *  the approval ladder. */
-  escalated_intake_request_id: ID | null;
-  escalated_intake_ref: string | null;
-  events?: NoticeEvent[];
-  documents?: NoticeDocument[];
-  /** Only present on the draft-response endpoint. False means the model was
-   *  unavailable and a template skeleton was returned instead. */
-  draft_generated?: boolean;
+export interface NoticeRow {
+  id: ID; ref: string; direction: NoticeDirection; status: NoticeStatus;
+  closure_reason: NoticeClosureReason | null; subject: string | null;
+  legal_entity: NamedRef | null; category: NoticeCategoryRef | null;
+  owner: NamedRef | null; team: NamedRef | null; priority: NoticePriority | null;
+  counterparty_name: string | null;
+  received_on: ISODate | null; created_at: ISODateTime;
+  next_deadline: NoticeDeadlineSummary | null;
+  court: NoticeCourtSummary | null; court_match_state: CourtMatchState;
+  acknowledged: boolean; acknowledged_at: ISODateTime | null;
+  /** Minutes since assignment while unacknowledged (open, not responded/closed); else null. */
+  waiting_minutes: number | null /* int */;
+  review_state: NoticeReviewState; failed_checks: NoticeCheckKey[];
+  possible_duplicate_of: NoticeRefLink | null;
+  raised_by: NoticeRaisedBy; raised_by_source: NoticeRaisedBySource; raised_by_reason: string | null;
 }
-
-export interface NoticeReminderRun {
-  sent: number;
-  skipped_no_owner: number;
-  already_reminded: number;
+export interface RaisedCounts { us: number; them: number }
+export interface NoticeListResponse { items: NoticeRow[]; total: number; page: number; page_size: number }
+export interface NoticeListParams {
+  tab?: NoticeTab; raised_by?: NoticeRaisedBy; sort?: NoticeSort; q?: string; legal_entity_id?: ID; category_id?: ID; team_id?: ID; owner_user_id?: ID;
+  status?: NoticeStatus; priority?: NoticePriority; direction?: NoticeDirection; court_level?: CourtLevel;
+  court?: string; case_number?: string; received_from?: ISODate; received_to?: ISODate;
+  deadline_from?: ISODate; deadline_to?: ISODate; unacknowledged?: boolean; unassigned?: boolean; court_stale?: boolean; page?: number; page_size?: number;
 }
-
+export interface NoticeViewer { can_see_all: boolean; can_create: boolean; can_update: boolean; is_admin: boolean }
 export interface NoticeSummary {
-  total: number; open: number; overdue: number; at_risk: number;
-  responded: number; escalated: number; closed: number; draft: number;
-  /** Live notices whose deadline a person must set. */
-  needs_date: number;
+  viewer: NoticeViewer;
+  /** Queue counts are null when the viewer lacks notice:read. */
+  tabs: { open: number; needs_review: number | null; confirm_match: number | null;
+          possible_cases: number | null; closed: number; mine: number; to_check: number | null;
+          review: number | null };
+  open_raised: RaisedCounts; hearings_this_month: number; next_hearing: NoticeNextHearing | null;
+  overdue: number; due_this_week: number; unacknowledged: number; unassigned: number; unconfirmed_deadlines: number;
+  /** Distinct linked court cases behind the viewer's open notices whose court data is stale, failing or not verified. */
+  court_stale: number;
 }
 
+export interface NoticeNextHearing { hearing_on: ISODate; notice_id: ID; ref: string; court_name: string | null }
+export interface AiSuggestion<T> { value: T | null; confidence: AiConfidence; page: number | null }
+export interface NoticeDeadlineFacts {
+  stated: boolean; explicit_date: ISODate | null; period_count: number | null /* int */;
+  period_unit: "days" | "business_days" | "weeks" | "months" | null; clear_days: boolean;
+  runs_from: "notice_date" | "receipt" | "service" | "order_date" | "other" | null;
+  runs_from_text: string | null; quote: string | null;
+}
+export interface NoticeReading {
+  status: "pending" | "done" | "failed" | "not_applicable";
+  failure_reason: string | null; prompt_version: string | null; read_at: ISODateTime | null;
+  category_key: AiSuggestion<string>; addressed_to: AiSuggestion<string>;
+  counterparty_name: AiSuggestion<string>; court_name: AiSuggestion<string>;
+  court_level: AiSuggestion<CourtLevel>; case_number: AiSuggestion<string>; case_type: AiSuggestion<string>;
+  case_year: AiSuggestion<number>; printed_cnr: AiSuggestion<string>; parties: AiSuggestion<CourtParty[]>;
+  notice_date: AiSuggestion<ISODate>; received_or_served_date: AiSuggestion<ISODate>;
+  summary: AiSuggestion<string>; urgency: AiSuggestion<NoticePriority>;
+  deadline: { facts: NoticeDeadlineFacts | null; confidence: AiConfidence; page: number | null };
+}
+export interface NoticeCheckResult { key: NoticeCheckKey; passed: boolean; detail: string }
+export interface NoticeReview {
+  state: NoticeReviewState; checks: NoticeCheckResult[]; reason: string | null;
+  reviewed_by: NamedRef | null; reviewed_at: ISODateTime | null;
+}
 export interface NoticeDocument {
-  id: ID;
-  filename: string;
-  mime_type: string;
-  size_bytes: number;
-  extraction_quality: number | null;
-  has_text: boolean;
-  created_at: string;
+  id: ID; filename: string; mime_type: string; size_bytes: number /* int */; sha256: string;
+  role: "original" | "email_body" | "attachment"; text_status: "pending" | "done" | "failed";
+  extraction_method: string | null; extraction_quality: number | null; ocr_used: boolean;
+  created_at: ISODateTime;
+  document_date: ISODate | null; document_date_source: "reading" | "person" | null;
+}
+export interface NoticeDeadline {
+  id: ID; kind: NoticeDeadlineKind; state: NoticeDeadlineState; title: string | null; due_date: ISODate;
+  source_kind: NoticeDeadlineSourceKind; source_label: string; source_quote: string | null; formula: string | null;
+  needs_confirmation: boolean; confirmed_by: NamedRef | null; confirmed_at: ISODateTime | null;
+  entered_by: NamedRef | null; court_case_id: ID | null; court_order_id: ID | null;
+  superseded_by_id: ID | null; superseded_at: ISODateTime | null;
+  cancelled_at: ISODateTime | null; cancel_reason: string | null;
+  last_reminder_stage: NoticeReminderStage | null; last_reminder_at: ISODateTime | null;
+  days_to_due: number /* int */; created_at: ISODateTime;
+}
+export interface NoticeEvent {
+  id: ID; kind: string; body: string; actor: NamedRef | null;
+  data: Record<string, unknown> | null; created_at: ISODateTime;
+}
+export interface NoticeAck {
+  due_at: ISODateTime | null; limit_minutes: number | null /* int */;
+  acknowledged_at: ISODateTime | null; acknowledged_by: NamedRef | null; channel: "web" | "api" | null;
+  reminded_at: ISODateTime | null; escalated_at: ISODateTime | null;
+}
+export interface NoticeRouting {
+  rule: NamedRef | null; routed_at: ISODateTime | null;
+  via: "rotation" | "team_lead" | "default_team" | "default_team_lead" | "none" | null;
+}
+export interface NoticeCourtReference {
+  court_name: string | null; court_level: CourtLevel | null; case_number: string | null;
+  case_type: string | null; case_year: number | null /* int */; printed_cnr: string | null;
+}
+export interface NoticeDetail extends NoticeRow {
+  workflow: NoticeWorkflowView; legal_requests: number;
+  source: NoticeSource; received_via: NoticeReceivedVia | null; served_on: ISODate | null;
+  notice_date: ISODate | null; summary: string | null; counterparty_name: string | null;
+  parties: CourtParty[]; court_reference: NoticeCourtReference;
+  court_match_method: CourtMatchMethod | null; deadline_facts: NoticeDeadlineFacts | null;
+  reading: NoticeReading | null; review: NoticeReview;
+  documents: NoticeDocument[];
+  /** Every deadline row incl. superseded/cancelled (history); active first, by due_date. */
+  deadlines: NoticeDeadline[];
+  events: NoticeEvent[];
+  ack: NoticeAck; routing: NoticeRouting; priority_set_by: "person" | "rule" | null;
+  draft_reply: string | null; draft_reply_at: ISODateTime | null; draft_reply_generated: boolean | null;
+  response_summary: string | null; responded_on: ISODate | null; responded_by: NamedRef | null;
+  intake_request: NoticeRefLink | null;
+  closed_at: ISODateTime | null; closed_by: NamedRef | null; closure_note: string | null;
+  legal_hold: boolean;
+  identification: CaseIdentification | null; key_dates: KeyDate[];
+  court_status: CourtStatus; court_data_stale: boolean; department: string | null;
+  department_source: "ai" | "user" | null; risk: NoticeRisk | null; our_counsel: string | null;
+  counsel_suggestions: string[]; business_contact: NamedRef | null; next_hearing: Hearing | null;
+  outcomes_due: number /* int */; court_updates: CourtUpdate[]; to_review: number /* int */;
+  /** Server-computed: actions valid for this state AND this viewer (FR-099). */
+  allowed_actions: NoticeAction[];
+  /** Open runs first, then the last 20 done / cancelled (A5.15). */
+  runs: NoticeRun[];
+}
+export interface DeadlinePreview { due: ISODate | null; formula: string | null; reason: string | null; needs_person: boolean }
+export interface NoticeAssignees {
+  users: { id: ID; name: string; teams: NamedRef[] }[];
+  teams: NamedRef[];
 }
 
-/** Proposed field values read off an uploaded notice. Suggestions only — the
- *  filer confirms them in the form, so a mis-read deadline never lands
- *  unreviewed. `source` says whether the LLM or the regex fallback produced
- *  them, which the UI surfaces so a low-confidence read is obvious. */
-export interface NoticeExtraction {
-  suggestions: Partial<{
-    counterparty_name: string;
-    counterparty_ref: string;
-    notice_type: string;
-    subject: string;
-    notice_date: ISODate;
-    demanded_action: string;
-  }>;
-  /** Send back on create as `deadline_basis`; the server recounts from it. */
-  deadline_basis: NoticeDeadlineFacts | null;
-  /** The count with today as the received date — a preview only. */
-  deadline_preview: {
-    due: ISODate | null;
-    formula: string | null;
-    reason: string | null;
-    needs_person: boolean;
-    assumed_received_at: ISODate;
-  } | null;
-  confidence: number;
-  source: "llm" | "heuristic" | "empty";
-  extraction_quality: number | null;
-  message: string | null;
+export interface NoticeRoutingRule {
+  id: ID; name: string; category: NoticeCategoryRef | null; legal_entity: NamedRef | null;
+  court_level: CourtLevel | null; match_priority: NoticePriority | null; team: NamedRef;
+  ack_limit_minutes: number /* int */; priority: NoticePriority; sort_order: number /* int */;
+  active: boolean; specificity: number /* int, count of set conditions */;
+  created_at: ISODateTime; updated_at: ISODateTime;
 }
+
+
+// ---- court record --------------------------------------------------------
+export interface CourtValue<T> {
+  value: T | null;
+  label: CourtValueLabel;
+  /** Exact text to show: "Court record (via eCourtsIndia)" | "Entered by <name>" | "Not verified". */
+  label_text: string;
+  /** False when the verified record lacks this field → show "not available from source". */
+  available: boolean;
+  provider_updated_at: ISODateTime | null; checked_at: ISODateTime | null;
+  entered_by: NamedRef | null; entered_at: ISODateTime | null;
+}
+export interface CourtCase {
+  id: ID; provider_case_id: string; is_official_cnr: boolean; court_level: CourtLevel | null;
+  court_name: string | null; case_number: string | null; case_type: string | null;
+  filing_year: number | null /* int */; title: string | null; sync_state: CourtSyncState;
+  check_frequency: CourtCheckFrequency; last_checked_at: ISODateTime | null; last_success_at: ISODateTime | null;
+  provider_updated_at: ISODateTime | null; consecutive_failures: number /* int */; disposed_on: ISODate | null;
+}
+export interface CourtHearing { date: ISODate; purpose: string | null; judge: string | null }
+export interface CourtOrder {
+  id: ID; kind: "interim" | "judgment"; order_date: ISODate | null; description: string | null;
+  has_file: boolean; retrieved_at: ISODateTime | null;
+  text_state: "pending" | "fetched" | "unavailable" | "skipped";
+  deadline_state: "pending" | "read" | "none_found" | "failed" | "no_text" | "skipped";
+}
+export interface CourtChange {
+  id: ID; field: string; old_value: unknown; new_value: unknown; source: "court_record" | "person";
+  changed_by: NamedRef | null; provider_updated_at: ISODateTime | null; fetched_at: ISODateTime;
+  alerted: boolean; sync_run_id: ID | null; created_at: ISODateTime;
+}
+export interface CourtRun {
+  id: ID; trigger: CourtRunTrigger; status: CourtRunStatus; result: "updated" | "unchanged" | "failed" | null;
+  error_code: CourtErrorCode | null; error_message: string | null; requested_by: NamedRef | null;
+  queued_at: ISODateTime; started_at: ISODateTime | null; finished_at: ISODateTime | null;
+  cost_inr: number; fields_changed: string[];
+}
+export interface NoticeCourtFact {
+  id: ID; field: "next_hearing_date" | "status" | "stage" | "order"; value: unknown;
+  entered_by: NamedRef; entered_at: ISODateTime; replaced_at: ISODateTime | null;
+}
+export interface CourtCandidate {
+  id: ID; purpose: "match" | "discovery"; notice_id: ID | null; legal_entity: NamedRef | null;
+  provider_case_id: string; court_level: CourtLevel | null; court_name: string | null;
+  case_number: string | null; case_type: string | null; filing_year: number | null /* int */;
+  filing_date: ISODate | null; parties: CourtParty[]; matched_name: string | null;
+  matched_party: string | null; similar_name: boolean;
+  status: "pending" | "linked" | "confirmed" | "rejected" | "superseded";
+  decided_by: NamedRef | null; decided_at: ISODateTime | null; created_notice_id: ID | null;
+  created_at: ISODateTime;
+}
+export interface CourtGate { enabled: boolean; mode: "live" | "mock" | "off" }
+export interface CourtPanel {
+  our_party: string | null;
+  notice_id: ID; gate: CourtGate;
+  match: { state: CourtMatchState; method: CourtMatchMethod | null; linked_by: NamedRef | null;
+           linked_at: ISODateTime | null; reason: string | null };
+  case: CourtCase | null;
+  values: {
+    status: CourtValue<string>; stage: CourtValue<string>;
+    next_hearing_date: CourtValue<ISODate>; last_hearing_date: CourtValue<ISODate>;
+    decision_date: CourtValue<ISODate>; disposal_type: CourtValue<string>;
+    judges: CourtValue<string[]>; court_number: CourtValue<string>;
+    parties: CourtValue<CourtParty[]>; advocates: CourtValue<string[]>;
+    /** null = the record has no service details; the UI shows nothing (FR-062). */
+    service_details: CourtValue<string[]> | null;
+  };
+  hearings: CourtHearing[];
+  orders: CourtOrder[];
+  recent_changes: CourtChange[];          // newest 20
+  manual_facts: NoticeCourtFact[];        // active first, then replaced (history)
+  last_run: CourtRun | null;
+  official_portal_url: string;
+  refresh: { allowed: boolean; remaining_this_hour: number; next_allowed_at: ISODateTime | null };
+  /** Match candidates; [] unless the viewer holds notice:read. */
+  candidates: CourtCandidate[];
+}
+export interface CourtHistory {
+  runs: CourtRun[]; changes: CourtChange[]; total_runs: number; total_changes: number;
+  page: number; page_size: number;
+}
+export interface CourtRefreshResponse {
+  outcome: "queued" | "gate_closed" | "already_running";
+  message: string; run: CourtRun | null; remaining_this_hour: number; next_allowed_at: ISODateTime | null;
+}
+export interface CourtProviderStatus {
+  configured: boolean; key_valid: boolean | null; blocked: "auth" | null;
+  last_checked_at: ISODateTime | null; last_error_code: CourtErrorCode | null;
+  out_of_credits_since: ISODateTime | null;
+}
+export interface CourtAdminOverview {
+  gate: CourtGate & { environment: string; warning: string | null };
+  provider: CourtProviderStatus;
+  spend: {
+    month: string /* YYYY-MM */; total_inr: number; budget_inr: number | null; pct_of_budget: number | null;
+    by_purpose: { purpose: CourtSpendPurpose; calls: number; cost_inr: number }[];
+    thresholds_pct: number[]; alerts_sent_pct: number[];
+  };
+  health: {
+    ok: number; stale: number; not_verified: number; failing: number; stopped: number; total: number;
+    /** Stale / failing / not-verified cases with an open notice and no check running, and what refreshing them costs. */
+    refreshable: number; refresh_estimate_inr: number;
+  };
+  aliases: { legal_entity_id: ID; name: string; aliases: string[]; active: boolean }[];
+  settings: {
+    monthly_budget_inr: number | null; alert_thresholds_pct: number[];
+    /** The check schedule: automatic checks on/off, days between checks of a quiet case, days ahead that make a case daily. */
+    auto_checks: boolean; check_every_days: number; daily_window_days: number;
+  };
+  schedule: {
+    sync_time_ist: string; discovery_time_ist: string; poll_every_minutes: number;
+    daily_when: string[]; weekly_when: string; final_checks_days: number[];
+    stale_days: { daily: number; weekly: number }; failures_before_not_verified: number;
+    refresh_wait_minutes: number;
+  };
+}
+
+// ---- request payloads (mirror the Pydantic request models) ---------------
+export interface NoticeDeadlineEntry { due_date: ISODate; title: string }
+export interface NoticeOutgoingCreate {
+  subject: string; counterparty_name: string; legal_entity_id: ID; category_id: ID;
+  notice_date?: ISODate | null; summary?: string | null; priority?: NoticePriority | null;
+  reply_deadline?: NoticeDeadlineEntry | null;
+}
+export interface DeadlinePreviewRequest {
+  deadline_facts: NoticeDeadlineFacts;
+  notice_date?: ISODate | null; received_on?: ISODate | null; served_on?: ISODate | null;
+}
+export interface NoticePatch {
+  subject?: string | null; summary?: string | null; counterparty_name?: string | null;
+  notice_date?: ISODate | null; received_on?: ISODate | null; served_on?: ISODate | null;
+  received_via?: NoticeReceivedVia | null; priority?: NoticePriority | null; draft_reply?: string | null;
+  raised_by?: NoticeRaisedBy | null;
+  department?: string | null; risk?: NoticeRisk | null; our_counsel?: string | null; business_contact_user_id?: ID | null;
+}
+export interface NoticeReviewSubmit {
+  category_id?: ID | null; legal_entity_id?: ID | null; subject?: string | null; summary?: string | null;
+  counterparty_name?: string | null; notice_date?: ISODate | null; received_on?: ISODate | null;
+  served_on?: ISODate | null; court_name?: string | null; court_level?: CourtLevel | null;
+  case_number?: string | null; case_type?: string | null; case_year?: number | null;
+  printed_cnr?: string | null; parties?: CourtParty[] | null; deadline_facts?: NoticeDeadlineFacts | null;
+  priority?: NoticePriority | null; confirm?: boolean;
+  raised_by?: NoticeRaisedBy | null;
+}
+export interface ReassignRequest { owner_user_id: ID; team_id?: ID | null; reason?: string | null }
+export interface ResponseRecord { summary: string; responded_on: ISODate }
+export interface NoticeCategoryCreate { key: string; name: string; description?: string | null }
+export interface NoticeCategoryPatch { name?: string | null; description?: string | null; active?: boolean | null }
+export interface NoticeRoutingRuleCreate {
+  name: string; category_id?: ID | null; legal_entity_id?: ID | null; court_level?: CourtLevel | null;
+  match_priority?: NoticePriority | null; team_id: ID; ack_limit_minutes: number; priority: NoticePriority;
+  active?: boolean;
+}
+export interface NoticeRoutingRulePatch {
+  name?: string | null; category_id?: ID | null; legal_entity_id?: ID | null; court_level?: CourtLevel | null;
+  match_priority?: NoticePriority | null; team_id?: ID | null; ack_limit_minutes?: number | null;
+  priority?: NoticePriority | null; active?: boolean | null;
+}
+export interface CourtSearchRequest {
+  cnr?: string | null; case_number?: string | null; court_level?: CourtLevel | null;
+  filing_year?: number | null; party_name?: string | null;
+}
+export interface CourtFactsRequest {
+  next_hearing_date?: ISODate | null; status?: string | null; stage?: string | null;
+  order?: { order_date: ISODate; description: string } | null;
+}
+export interface CourtSettingsPatch {
+  monthly_budget_inr?: number | null; alert_thresholds_pct?: number[] | null;
+  auto_checks?: boolean; check_every_days?: number; daily_window_days?: number;
+}
+export interface CourtRefreshStaleResult { queued: number; already_running: number }
 
 // ---------------------------------------------------------------------------
 // AI usage & cost analytics (/analytics/ai-usage)
@@ -3067,3 +3292,269 @@ export interface TypeNeededList {
   items: TypeNeededItem[];
   truncated: boolean;
 }
+
+// ---- Notices: Search names (plan Addendum A1) ----
+export interface SearchNamesEntity { id: string; name: string; aliases: string[]; updated_at: string }
+export interface AliasSuggestion { name: string; source: "rule" | "ai" | "court"; kind: AliasKind; note: string | null; preselected: boolean }
+export interface AliasSuggestions { entity_id: string; suggestions: AliasSuggestion[]; ai_available: boolean; ai_message: string | null }
+export interface SearchNamesSaved { entity: SearchNamesEntity; added: string[]; removed: string[] }
+
+export interface NoticeWorkflowStep {
+  id: string; name: string; kind: "system" | "task" | "approval"; notice_step: NoticeStepKey | null;
+  state: NoticeStepState; who: string | null; done_at: ISODateTime | null; due_at: ISODateTime | null;
+  note: string | null;
+}
+export interface NoticeWorkflowNow {
+  step_id: string; action: NoticeNowAction | null; can_act: boolean;
+  needed: string | null; pending: string | null; blocked: string | null;
+}
+export interface NoticeWorkflowView {
+  workflow_id: ID | null; workflow_name: string | null; steps: NoticeWorkflowStep[]; in_court: boolean;
+  now: NoticeWorkflowNow | null;
+}
+export type NoticeTrigger = "opened" | "hearing_upcoming" | "order_direction" | "ruling_against" | "settlement_offer";
+export interface StepCompleteRequest {
+  decision?: "done" | "approve" | "reject"; note?: string | null;
+  run_id?: string | null; choice?: string | null;
+}
+export interface RunStep extends NoticeWorkflowStep { options: string[] | null; choice: string | null }
+export interface NoticeRun {
+  id: ID; trigger: NoticeTrigger; workflow_name: string | null; anchor_date: ISODate | null;
+  label: string; status: "open" | "done" | "cancelled"; steps: RunStep[]; now: NoticeWorkflowNow | null;
+}
+export interface ActionItem {
+  notice_id: ID; title: string; run_id: string | null; step_id: string; step_name: string;
+  kind: "task" | "decision" | "approval"; due_at: ISODateTime | null; overdue: boolean;
+  trigger: NoticeTrigger; can_act: boolean;
+}
+export interface SettlementOfferRequest { received_on: ISODate; note?: string | null }
+export interface StepCompleteRequest { decision?: "done" | "approve" | "reject"; note?: string | null }
+
+export interface AttachmentIn { filename: string; mime_type: string; content_b64: string }
+export interface LegalRequestCreate { need: LegalNeed; note?: string | null; needed_by?: ISODate | null; attachments?: AttachmentIn[] }
+export interface NoticeLegalRequest {
+  id: ID; ref: string; subject: string | null; need: LegalNeed | null; needed_by: ISODate | null;
+  status: string; stage: string; step: string | null; owner: NamedRef | null; submitted_at: ISODateTime;
+}
+export interface NoticeLegalRequests { items: NoticeLegalRequest[]; workflow_name: string | null; workflow_steps: string[] }
+
+// ---- Notices v3 (plan Addendum A3) ----
+export type CaseIdentificationClass = "identified" | "needs_review" | "unlikely";
+export type CandidateDecidedBy = "auto" | "person";
+export type AliasKind = "court_record" | "spelling" | "abbreviation" | "short_form" | "former_name" | "too_broad";
+export type EvidenceSignal =
+  | "legal_name" | "exact_name" | "name_with_extra_words" | "similar_name_only" | "no_party_match"
+  | "short_alias" | "several_names" | "confirmed_before" | "rejected_before" | "usual_case_type";
+export type KeyDateKey =
+  | "next_hearing" | "previous_hearing" | "case_filed" | "notice_issued" | "notice_received" | "reply_due" | "court_retrieved";
+
+// changed unions
+// NoticeClosureReason = "closed" | "not_ours" | "moved_to_intake" | "decided";
+// CourtMatchMethod = "cnr_verified" | "case_number_match" | "single_name_match" | "confirmed_by_person" | "auto_identified";
+// NoticeStepKey: add "paper_notice" (after "acknowledge")
+// CourtCandidate.status = "pending" | "linked" | "confirmed" | "rejected" | "superseded";
+
+// changed interfaces
+// NoticeCourtSummary: add  court_name: string | null; case_number: string | null; case_type: string | null;
+// NoticeSummary.tabs: add  review: number | null;
+// NoticeDocument: add  document_date: ISODate | null; document_date_source: "reading" | "person" | null;
+// NoticeWorkflowView.now: { step_id: string; action: NoticeNowAction | null; can_act: boolean;
+//                           needed: string | null; pending: string | null; blocked: string | null } | null;
+// NoticeDetail: add  identification: CaseIdentification | null; key_dates: KeyDate[];
+// CourtOrder: add  retrieved_at: ISODateTime | null;
+// AliasSuggestion: { name: string; source: "rule" | "ai" | "court"; kind: AliasKind; note: string | null; preselected: boolean }
+// NoticeEntitiesOverview.search: add  price_per_search_inr: number;
+// SearchNamesSaved: { entity: SearchNamesEntity; added: string[]; removed: string[] }   (search removed)
+// removed: NoticeDashboard, NoticeDashboardParams, NoticeReports, NoticeReportItem, PossibleCaseCounts,
+//          PossibleCasesResponse, PossibleCasesFilters, SearchRun   (RaisedCounts stays)
+
+export interface KeyDate {
+  key: KeyDateKey; label: string; value: ISODate | null; at: ISODateTime | null; source: string | null; note: string | null;
+}
+export interface CaseIdentification {
+  candidate_id: ID; decided_by: CandidateDecidedBy; decided_by_user: NamedRef | null; decided_at: ISODateTime;
+  score: number; matched_aliases: string[]; matched_party: string | null; our_role: string | null;
+}
+export interface DocumentPatch { document_date: ISODate | null }
+
+export interface DiscoveryNameResult { name: string; pages: number; results: number; state: "pending" | "done" | "failed" | "stopped"; note: string | null }
+export interface DiscoveryRun {
+  id: ID; legal_entity_id: ID; status: "queued" | "running" | "succeeded" | "failed" | "cancelled"; all_years: boolean;
+  started_at: ISODateTime | null; finished_at: ISODateTime | null; names: DiscoveryNameResult[];
+  searches: number; cost_inr: number; results: number; distinct: number; duplicates_merged: number;
+  new_cases: number; already_on_file: number; identified: number; needs_review: number; unlikely: number;
+  failure_reason: string | null;
+}
+export interface DiscoveryStart { started: boolean; reason: string | null; run: DiscoveryRun | null }
+export interface NoticeEntity {   // replaces
+  id: ID; name: string; aliases: string[]; updated_at: ISODateTime; added_by: NamedRef | null;
+  monitored: boolean; cases: number; to_review: number; confirmed: number; pages_per_name: number;
+  last_run: DiscoveryRun | null; cost_30d_inr: number;
+}
+export interface NoticeEntitiesOverview {   // replaces
+  search: { on: boolean; schedule: string; reason: string | null; price_per_search_inr: number };
+  entities: NoticeEntity[];
+}
+
+export interface IdentificationEvidence { signal: EvidenceSignal; detail: string; weight: number }
+export interface IdentifiedCase {
+  id: ID; legal_entity: NamedRef | null; provider_case_id: string; title: string;
+  case_number: string | null; case_type: string | null; court_name: string | null; court_level: CourtLevel | null;
+  parties: CourtParty[]; matched_party: string | null; matched_aliases: string[]; our_role: string | null;
+  case_status: string | null; decided_in_court: boolean;
+  filing_date: ISODate | null; registration_date: ISODate | null; next_hearing_date: ISODate | null; decision_date: ISODate | null;
+  retrieved_at: ISODateTime; score: number; identification: CaseIdentificationClass;
+  evidence: IdentificationEvidence[]; uncertainties: string[]; missing: string[];
+  ai_leaning: "ours" | "not_ours" | "unsure" | null; ai_explanation: string | null;
+  status: "pending" | "confirmed" | "rejected"; decided_by: CandidateDecidedBy | null; decided_by_user: NamedRef | null;
+  decided_at: ISODateTime | null; decision_reason: string | null; notice_id: ID | null; workflow_started: boolean;
+  created_at: ISODateTime;
+}
+export interface DiscoveryParams {
+  legal_entity_id?: ID; identification?: CaseIdentificationClass; decision?: "pending" | "decided" | "all"; page?: number; page_size?: number;
+}
+export interface IdentificationCounts { total: number; identified: number; needs_review: number; unlikely: number }
+export interface ThresholdPair { auto_min: number; review_min: number }
+export interface DiscoveryResponse {
+  run: DiscoveryRun | null; counts: IdentificationCounts; thresholds: ThresholdPair;
+  items: IdentifiedCase[]; total: number; page: number; page_size: number;
+}
+export interface DecisionRequest { reason?: string | null }
+export interface ConfirmResult { candidate: IdentifiedCase; notice_id: ID; workflow_started: boolean }
+export interface ThresholdValidation {
+  labelled: number; bands: { band: CaseIdentificationClass; ours: number; not_ours: number }[];
+  wrong_auto: number; missed: number; note: string | null;
+}
+export interface IdentificationSettings { auto_min: number; review_min: number; validation: ThresholdValidation }
+export interface IdentificationSettingsPatch { auto_min: number; review_min: number }
+
+export interface CaseListParams {
+  state?: "active" | "history"; legal_entity_id?: ID; raised_by?: NoticeRaisedBy;
+  court_status?: CourtStatus;
+  /** "none" = not set */
+  department?: string;
+  risk?: NoticeRisk | "none"; court?: string; age?: "lt1" | "1to2" | "2to5" | "5plus" | "unknown";
+  /** history: decided inside it */
+  period?: NoticePeriod;
+  mine?: boolean; team?: boolean; waiting_on_me?: boolean; blocked?: boolean;
+  no_owner?: boolean; no_counsel?: boolean; outcome_missing?: boolean; to_review?: boolean;
+  q?: string; sort?: "hearing" | "last_move" | "title" | "filed" | "decided" | "risk"; desc?: boolean;
+  page?: number; page_size?: number;
+}
+export interface CaseRow {
+  id: ID; ref: string; title: string; source: NoticeSource; raised_by: NoticeRaisedBy; legal_entity: NamedRef | null;
+  case_number: string | null; court_name: string | null; next_hearing_date: ISODate | null; case_status: string | null;
+  confirmation: { by: "auto" | "person" | "paper"; person: NamedRef | null; score: number | null; at: ISODateTime };
+  workflow: { step_name: string | null; step_index: number | null; steps_total: number; who: string | null; blocked: string | null } | null;
+  paper: { state: "received" | "awaiting" | "ours_sent" | "none"; date: ISODate | null };
+  orders: number; orders_downloaded: number; status: NoticeStatus; closure_reason: NoticeClosureReason | null;
+  court_status: CourtStatus; court_data_stale: boolean; stage: string | null; last_move: ISODate | null;
+  decided_on: ISODate | null; department: string | null; risk: NoticeRisk | null; our_counsel: string | null;
+  owner: NamedRef | null; last_outcome: HearingOutcome | null; outcomes_due: number /* int */; to_review: number /* int */;
+}
+export interface CaseListResponse { items: CaseRow[]; total: number; page: number; page_size: number; counts: { active: number; history: number } }
+export interface WorkflowListParams { scope?: "mine" | "team" | "all"; blocked_only?: boolean; page?: number; page_size?: number }
+export interface WorkflowRow {
+  notice_id: ID; ref: string; title: string; raised_by: NoticeRaisedBy; legal_entity: NamedRef | null;
+  court_name: string | null; next_hearing_date: ISODate | null; workflow_name: string | null;
+  step_name: string; step_index: number; steps_total: number; action: NoticeNowAction | null;
+  who: string | null; needed: string | null; blocked: string | null; due_at: ISODateTime | null;
+}
+export interface WorkflowListResponse {
+  items: WorkflowRow[]; total: number; page: number; page_size: number; counts: { mine: number; team: number; all: number };
+}
+
+// ---- Notices for the legal team (plan Addendum A5.10 / A5.11, P1) ----
+export type NoticeRisk = "high" | "medium" | "low";
+export type HearingOutcome = "adjourned" | "part_heard" | "reserved" | "not_reached" | "order_passed" | "decided" | "moved" | "other";
+export type RulingResult = "in_favour" | "against" | "partly" | "neutral";
+export type NoticePeriod = "30d" | "90d" | "1y" | "all";
+export type CourtStatus = "hearing_scheduled" | "awaiting_update" | "no_date" | "stale" | "decided_to_close" | "pre_court" | "closed";
+export type NoticeScope = "mine" | "team" | "all";
+
+export interface WeekParams { scope?: NoticeScope; period?: NoticePeriod }
+export interface DiaryItem {
+  notice_id: ID; title: string; date: ISODate; kind: "hearing" | "deadline";
+  hearing_id: ID | null; deadline_label: string | null; overdue: boolean;
+  court_name: string | null; case_number: string | null; stage: string | null; purpose: string | null;
+  owner: NamedRef | null; risk: NoticeRisk | null; department: string | null;
+  last_outcome: HearingOutcome | null; court_status: CourtStatus; court_data_stale: boolean;
+  raised_by: NoticeRaisedBy; our_counsel: string | null;
+}
+export interface OutcomeDue {
+  notice_id: ID; hearing_id: ID; title: string; hearing_date: ISODate;
+  court_name: string | null; purpose: string | null; owner: NamedRef | null;
+  suggested_next_date: ISODate | null; court_business: string | null;
+  can_record: boolean;
+}
+export interface CourtUpdate {
+  id: ID; notice_id: ID; title: string; kind: "order" | "status" | "stage" | "decided";
+  field: string; old_value: unknown; new_value: unknown; at: ISODateTime;
+  source: "change" | "record"; can_review: boolean;
+  reviewed_at: ISODateTime | null; reviewed_by: NamedRef | null; review_note: string | null;
+}
+export interface CountRow { key: string | null; label: string; count: number /* int */ }
+export interface WeekMetrics {
+  status: Record<CourtStatus, number>;
+  department: CountRow[]; risk: CountRow[]; side: Record<NoticeRaisedBy, number>;
+  period: Record<"new" | "heard" | "rulings" | "decided", number>;
+}
+export interface CourtData { sync_on: boolean; last_checked_at: ISODateTime | null; stale_cases: number /* int */ }
+export interface NoticeWeek {
+  today: ISODate; scope: NoticeScope; period: NoticePeriod;
+  diary: DiaryItem[]; diary_total: number /* int */;
+  outcomes_due: OutcomeDue[]; outcomes_due_total: number /* int */;
+  recent: CourtUpdate[]; recent_total: number /* int */;
+  metrics: WeekMetrics; court_data: CourtData;
+  actions: ActionItem[]; actions_total: number /* int */;
+}
+export interface FixSection {
+  key: "outcome_missing" | "no_owner" | "no_department" | "no_risk" | "no_counsel" | "orders_not_downloaded"
+    | "court_stale" | "found_to_review";
+  count: number /* int */;
+}
+export interface FixList { sections: FixSection[] }
+export interface Hearing {
+  id: ID; hearing_date: ISODate; source: "court" | "person"; purpose: string | null;
+  outcome: HearingOutcome | null; result: RulingResult | null; next_date: ISODate | null; note: string | null;
+  recorded_by: NamedRef | null; recorded_at: ISODateTime | null; outcome_due: boolean;
+}
+export interface HearingList {
+  upcoming: Hearing[]; past: Hearing[]; record_history: Record<string, unknown>[];
+  can_record: boolean; can_add: boolean;
+}
+export interface HearingCreate { hearing_date: ISODate; purpose?: string | null }
+export interface OutcomeRequest {
+  outcome: "adjourned" | "part_heard" | "reserved" | "not_reached" | "order_passed" | "decided" | "other";
+  /** required for order_passed / decided */
+  result?: RulingResult | null;
+  /** must be after hearing_date */
+  next_date?: ISODate | null; note?: string | null;
+}
+export interface ReviewUpdatesRequest { change_ids?: ID[] | null; note?: string | null }
+export interface BulkRequest {
+  notice_ids: ID[]; action: "set_department" | "set_risk" | "reassign" | "review_updates";
+  department?: string | null; risk?: NoticeRisk | null; owner_user_id?: ID | null; team_id?: ID | null; note?: string | null;
+}
+export interface BulkFailure { notice_id: ID; reason: string }
+export interface BulkResult { done: ID[]; failed: BulkFailure[] }
+
+// ---- Portfolio, quarterly report, department (plan A5.16-A5.20, P3) ----
+export interface MatrixRow { department: string | null; high: number /* int */; medium: number /* int */; low: number /* int */; none: number /* int */ }
+export interface TrendRow {
+  quarter: string; new: number /* int */; decided: number /* int */; in_favour: number /* int */; against: number /* int */;
+  partly: number /* int */; neutral: number /* int */; not_recorded: number /* int */;
+}
+export interface Portfolio {
+  period: NoticePeriod; matrix: MatrixRow[]; by_entity: CountRow[]; by_court: CountRow[];
+  high_risk: CaseRow[]; decisions: ActionItem[]; trend: TrendRow[]; quality: FixSection[];
+}
+export interface QuarterlyDecision { notice_id: ID; title: string; step: string; choice: string; by: string; at: ISODateTime }
+export interface QuarterlyReport {
+  quarter: string; start: ISODate; end: ISODate; matrix: MatrixRow[]; by_court: CountRow[]; by_entity: CountRow[];
+  new: number /* int */; decided: number /* int */; rulings: Record<RulingResult, number>;
+  high_risk: CaseRow[]; decisions: QuarterlyDecision[];
+}
+export interface DeptViewer { id: ID; user: NamedRef; department: string }
+export interface DeptViewerCreate { user_id: ID; department: string }
+export interface NoticeDepartmentView { cases: CaseRow[]; actions: ActionItem[] }

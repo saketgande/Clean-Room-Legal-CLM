@@ -8,6 +8,7 @@
 
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import { Building2, PenLine, Plus } from "lucide-react";
 import { AdBtn, Empty, Pill, Search, SecHead } from "./_admin-kit";
 import { Tile } from "./_atoms";
@@ -123,14 +124,14 @@ function RecordModal({ kind, existing, onClose, onSaved }: { kind: Kind; existin
     Object.fromEntries(FIELDS[kind].map((f) => [f.key, String((existing as unknown as Record<string, unknown>)?.[f.key] ?? "")]))
   );
   const [busy, setBusy] = useState(false);
-
   async function save() {
     setBusy(true);
     try {
       const payload = Object.fromEntries(FIELDS[kind].map((f) => [f.key, values[f.key].trim() || null]));
       if (kind === "entity") {
-        if (existing) await partiesApi.updateEntity(existing.id, payload);
-        else await partiesApi.createEntity(payload);
+        const body = payload;
+        if (existing) await partiesApi.updateEntity(existing.id, body);
+        else await partiesApi.createEntity(body);
       } else if (existing) await partiesApi.updateCounterparty(existing.id, payload);
       else await partiesApi.createCounterparty(payload);
       notify(existing ? "Saved" : "Added to the register", "success");
@@ -158,6 +159,14 @@ function RecordModal({ kind, existing, onClose, onSaved }: { kind: Kind; existin
               : <Input type={f.type ?? "text"} value={values[f.key]} onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))} />}
           </Field>
         ))}
+        {kind === "entity" && (
+          <Field label="Search names" hint="Edited only in Notices → Entities, so court searches and matching use one list.">
+            <div className="space-y-2">
+              <p className="text-[13px]">{(existing as LegalEntity | null)?.aliases?.length ? (existing as LegalEntity).aliases.join(", ") : "No other names"}</p>
+              {existing && <Link className="text-[13px] text-brand-600 underline" href={`/notices/entities?entity=${existing.id}`}>Edit search names in Notices → Entities</Link>}
+            </div>
+          </Field>
+        )}
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="outline" onClick={onClose}>Cancel</Button>
           <Button onClick={save} loading={busy} disabled={incomplete}>{existing ? "Save changes" : `Add ${noun}`}</Button>

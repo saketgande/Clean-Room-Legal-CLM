@@ -18,7 +18,7 @@ def _notice(**kwargs) -> Notice:
         "ref": "NOT-1001",
         "subject": "Demand for payment of outstanding invoices",
         "counterparty_name": "Northwind Traders GmbH",
-        "counterparty_ref": "NT/LEG/2026/118",
+        "case_number": "CS(COMM) 118/2026",
         "notice_date": date(2026, 7, 12),
         "status": "open",
     }
@@ -38,13 +38,14 @@ def test_skeleton_concedes_nothing():
 def test_skeleton_carries_the_notices_particulars():
     text = _skeleton(_notice())
     assert "Demand for payment of outstanding invoices" in text
-    assert "NT/LEG/2026/118" in text          # their reference, not ours
+    assert "CS(COMM) 118/2026" in text        # the case number they gave, not our ref
     assert "2026-07-12" in text               # acknowledges the date served
 
 
-def test_skeleton_falls_back_to_our_ref_when_they_gave_none():
-    text = _skeleton(_notice(counterparty_ref=None))
-    assert "NOT-1001" in text
+def test_skeleton_has_no_reference_line_when_the_notice_names_no_case():
+    """A reply must not print 'Your reference: None' or invent one."""
+    text = _skeleton(_notice(case_number=None))
+    assert "Your reference" not in text and "None" not in text
 
 
 def test_skeleton_omits_the_date_clause_when_undated():

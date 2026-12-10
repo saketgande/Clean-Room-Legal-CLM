@@ -279,10 +279,12 @@ def _used_for_rank(criteria: dict | None, request: IntakeRequest) -> int | None:
     fv = request.field_values or {}
     form_of_request = fv.get("request_form")
     if not form_of_request:
+        from app.intake.agents import LITIGATION_SUPPORT
         from app.intake.litigation_agent import is_litigation
 
         pinned = _used_for_types(criteria)
-        if pinned and (request.type_label or "").strip().lower() in pinned and not is_litigation(request):
+        label = (request.type_label or "").strip()
+        if pinned and label.lower() in pinned and (label == LITIGATION_SUPPORT or not is_litigation(request)):
             return 1
         return None
     answer = str(fv.get("agreement_type") or "").strip().lower()
@@ -368,8 +370,10 @@ def used_for_clash(db: Session, *, org_id: str, criteria: dict | None, exclude_i
 def _conditions_key(criteria: dict | None) -> str:
     import json
 
-    return json.dumps(sorted((criteria or {}).get("conditions") or [], key=lambda c: json.dumps(c, sort_keys=True)),
-                      sort_keys=True)
+    key = json.dumps(sorted((criteria or {}).get("conditions") or [], key=lambda c: json.dumps(c, sort_keys=True)),
+                     sort_keys=True)
+    # notice workflows for different events never clash
+    return key + ((criteria or {}).get("trigger") or "opened") if is_notice_flow(criteria) else key
 
 
 def _enabled_flows(db: Session, org_id: str) -> list[Workflow]:
@@ -391,10 +395,44 @@ def _pick_used_for(flows: list[Workflow], request: IntakeRequest) -> Workflow | 
     return max(ranked, key=lambda rf: rf[0])[1] if ranked else None  # max keeps the first: lowest eval_order
 
 
+def pinned_flow_for_type(db: Session, *, org_id: str, type_label: str) -> Workflow | None:
+    """The enabled workflow whose "Used for" pins this request type (no form)."""
+    want = type_label.strip().lower()
+    return next((f for f in _enabled_flows(db, org_id) if want in _used_for_types(f.criteria)), None)
+
+
 def flow_used_for(db: Session, *, request: IntakeRequest) -> Workflow | None:
     """The workflow set up for this request's type whose conditions it meets —
     an admin's explicit choice, which no guess (word match or AI) may override."""
     return _pick_used_for(_enabled_flows(db, request.org_id), request)
+
+
+def is_notice_flow(criteria: dict | None) -> bool:
+    return any(form == "notice" for form, _ in _used_for(criteria))
+
+
+def select_notice_flow(db: Session, *, org_id: str, raised_by: str, category_key: str | None,
+                       trigger: str = "opened", department: str | None = None,
+                       risk: str | None = None) -> Workflow | None:
+    """The enabled notice workflow for an event on a notice (A5.12): among the workflows with that trigger,
+    one for who raised it beats one for either, then more conditions, then the lowest priority order (like
+    `_pick_used_for`). Conditions read the notice's category, department and risk (is / is_not)."""
+    actual = {"category": category_key, "department": department, "risk": risk}
+    best = None
+    for f in _enabled_flows(db, org_id):
+        used = _used_for(f.criteria)
+        if not is_notice_flow(f.criteria) or used[0][1] not in ("", raised_by):
+            continue
+        if ((f.criteria or {}).get("trigger") or "opened") != trigger:
+            continue
+        conds = (f.criteria or {}).get("conditions") or []
+        if not all((c.get("value") == actual.get(c.get("field") or "category")) == (c.get("op") == "is")
+                   for c in conds):
+            continue
+        score = (2 if used[0][1] else 1, len(conds))
+        if best is None or score > best[0]:  # strict: the first (lowest eval_order) keeps a tie
+            best = (score, f)
+    return best[1] if best else None
 
 
 def select_flow(db: Session, *, request: IntakeRequest) -> Workflow | None:
@@ -523,6 +561,8 @@ async def start_flow(
     """Pick (or use the given) flow, create the run + one step-run per step, then
     drive it to the first waiting step. Idempotent-ish: returns the existing run
     if one is already open for the request."""
+    if flow is not None and is_notice_flow(getattr(flow, "criteria", None)):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "This workflow is for notices.")
     # Lock the request row first, so two starts at once can't both find no open run
     # and both create one. The lock is released when this transaction ends.
     db.execute(select(IntakeRequest.id).where(IntakeRequest.id == request.id).with_for_update())
@@ -2026,13 +2066,14 @@ def list_flows(db: Session, *, org_id: str) -> list[Workflow]:
 
 
 def create_flow(db: Session, *, actor, payload: dict) -> Workflow:
+    criteria = _clean_criteria(db, actor.org_id, payload.get("criteria"))
     f = Workflow(
         id=str(uuid.uuid4()), org_id=actor.org_id, created_by_user_id=actor.id,
         name=payload["name"], description=payload.get("description"),
         enabled=payload.get("enabled", True), is_builtin=False,
         eval_order=payload.get("eval_order", 100), version=1,
-        criteria=_clean_criteria(db, actor.org_id, payload.get("criteria")),
-        steps=_clean_steps(payload.get("steps") or []),
+        criteria=criteria, steps=_clean_steps(payload.get("steps") or [], notice=is_notice_flow(criteria),
+                           trigger=criteria.get("trigger") or "opened"),
     )
     if f.enabled:
         _refuse_clash(db, f)
@@ -2054,8 +2095,12 @@ def update_flow(
             setattr(flow, k, payload[k])
     if "criteria" in payload:
         flow.criteria = _clean_criteria(db, flow.org_id, payload["criteria"])
+    notice = is_notice_flow(flow.criteria)
+    trigger = (flow.criteria or {}).get("trigger") or "opened"
     if "steps" in payload:
-        flow.steps = _clean_steps(payload["steps"] or [])
+        flow.steps = _clean_steps(payload["steps"] or [], notice=notice, trigger=trigger)
+    elif notice and "criteria" in payload:
+        _clean_notice_steps(flow.steps or [], trigger)  # a workflow turned into a notice one keeps only steps a notice can track
     if flow.enabled:
         _refuse_clash(db, flow)
     flow.version = (flow.version or 1) + 1
@@ -2079,6 +2124,8 @@ def _clean_criteria(db: Session, org_id: str, criteria: dict | None) -> dict:
     c = dict(criteria or {})
     if "used_for" not in c:
         return c
+    if is_notice_flow(c):
+        return _clean_notice_criteria(db, org_id, c)
     if {e[0] for e in _used_for(c)} - {f["key"] for f in form_defs()}:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Used for names a form that doesn't exist.")
     known_types = {t.lower(): t for t in BUILTIN_EXTRA_TYPES}
@@ -2106,6 +2153,89 @@ def _clean_criteria(db: Session, org_id: str, criteria: dict | None) -> dict:
     # "Chosen when" conditions are questions on a form, so only form entries count.
     c["conditions"] = _clean_conditions(c.get("conditions"), entries)
     return c
+
+
+_NOTICE_CRITERIA_MSG = ("Notice workflows can only be chosen by who raised the notice and its category, "
+                        "department or risk.")
+NOTICE_TRIGGERS = ("opened", "hearing_upcoming", "order_direction", "ruling_against", "settlement_offer")
+_RISKS = ("high", "medium", "low")
+
+
+def _clean_notice_criteria(db: Session, org_id: str, c: dict) -> dict:
+    """A notice workflow is used for exactly one entry — `notice`, raised by them / us / either — starts on
+    one event (`trigger`, default opened) and may be narrowed by the notice's category, department or risk.
+    No form questions apply."""
+    from app.notices.departments import department_options
+    from app.notices.models import NoticeCategory
+
+    entries = c.get("used_for") or []
+    who = str(entries[0].get("agreement_type") or "").strip().lower() if len(entries) == 1 else None
+    if who not in ("", "them", "us"):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, _NOTICE_CRITERIA_MSG)
+    trigger = c.get("trigger") or "opened"
+    if trigger not in NOTICE_TRIGGERS:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Pick when this notice workflow starts.")
+    days = c.pop("trigger_days", 7)  # only a hearing_upcoming workflow keeps one
+    if trigger == "hearing_upcoming":
+        if isinstance(days, bool) or not isinstance(days, int) or not 1 <= days <= 30:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "“Days before” must be 1 to 30.")
+        c["trigger_days"] = days
+    keys = set(db.scalars(select(NoticeCategory.key).where(
+        NoticeCategory.org_id == org_id, NoticeCategory.active.is_(True))))
+    conds = []
+    for cond in c.get("conditions") or []:
+        field = cond.get("field") if isinstance(cond, dict) else None
+        if field not in ("category", "department", "risk") or cond.get("op") not in ("is", "is_not"):
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, _NOTICE_CRITERIA_MSG)
+        if field == "category" and cond.get("value") not in keys:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Pick a notice category that is in use.")
+        if field == "department" and cond.get("value") not in department_options():
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Pick a department from the list.")
+        if field == "risk" and cond.get("value") not in _RISKS:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Risk is high, medium or low.")
+        conds.append({"field": field, "op": cond["op"], "value": cond["value"]})
+    c["used_for"] = [{"form": "notice", "agreement_type": who or None}]
+    c["conditions"] = conds
+    c["trigger"] = trigger
+    return c
+
+
+def _clean_notice_steps(raw: list, trigger: str = "opened") -> None:
+    """Refuse what a notice cannot track: system steps only for `opened` (`config.notice_step`), tasks
+    (`options` makes one a decision) and approvals (`when_risk`), in sequence, never parallel or "only when"."""
+    from app.notices.workflow import NOTICE_STEP_KEYS
+
+    bad = status.HTTP_422_UNPROCESSABLE_CONTENT
+    if not raw:
+        raise HTTPException(bad, "A notice workflow needs at least one step.")
+    for s in raw:
+        name, t = s.get("name") or s.get("type"), s.get("type")
+        cfg = s.get("config") or {}
+        if t not in ("ai_task", "human_task", "approval"):
+            raise HTTPException(bad, f"“{name}” is a {str(t).replace('_', ' ')} step; notice workflows only have "
+                                "system steps, tasks and approvals.")
+        if s.get("parallel") or s.get("cond"):
+            raise HTTPException(bad, f"“{name}” can't run in parallel or only when something is true in a notice workflow.")
+        if t == "ai_task" and trigger != "opened":
+            raise HTTPException(bad, f"“{name}”: system steps only belong to a workflow that starts when a case is opened.")
+        if t == "ai_task" and (cfg.get("notice_step") not in NOTICE_STEP_KEYS or cfg.get("agent")):
+            raise HTTPException(bad, f"“{name}” needs a “Completes when” choice (and no agent).")
+        if "paper_only" in cfg and (t == "ai_task" or not isinstance(cfg["paper_only"], bool)):
+            raise HTTPException(bad, f"“{name}”: “only with a paper notice” is a yes/no choice on a task or approval.")
+        if cfg.get("paper_only") and trigger != "opened":
+            raise HTTPException(bad, f"“{name}”: “only with a paper notice” applies to a workflow that starts when a case is opened.")
+        opts = cfg.get("options")
+        if opts is not None and (t != "human_task" or not isinstance(opts, list) or not 2 <= len(opts) <= 6
+                                 or not all(isinstance(o, str) and 1 <= len(o.strip()) <= 40 for o in opts)
+                                 or len({o.strip().lower() for o in opts}) != len(opts)):
+            raise HTTPException(bad, f"“{name}”: a decision needs 2 to 6 different choices (up to 40 characters each).")
+        risk = cfg.get("when_risk")
+        if risk is not None and (t != "approval" or not isinstance(risk, list) or not set(risk) <= set(_RISKS)):
+            raise HTTPException(bad, f"“{name}”: “only for risk” is a list of high, medium and low on an approval.")
+        days = cfg.get("due_days")
+        if days is not None and (t == "ai_task" or isinstance(days, bool) or not isinstance(days, int)
+                                 or not -60 <= days <= 365):
+            raise HTTPException(bad, f"“{name}”: the due date is a whole number of days from -60 to 365.")
 
 
 def _clean_conditions(conditions, used_for: list[dict]) -> list[dict]:
@@ -2189,7 +2319,9 @@ def approval_view_for(db: Session, *, run: WorkflowRun | None, approval_request_
     return view if view in APPROVAL_VIEWS else "general"
 
 
-def _clean_steps(steps: list) -> list:
+def _clean_steps(steps: list, *, notice: bool = False, trigger: str = "opened") -> list:
+    if notice:
+        _clean_notice_steps(steps, trigger)
     out = []
     for i, s in enumerate(steps):
         t = s.get("type")
@@ -2231,7 +2363,7 @@ def _clean_steps(steps: list) -> list:
     from app.workflows import stages
 
     stages.infer(out)
-    bad = stages.problems(out)
+    bad = [] if notice else stages.problems(out)  # a notice tracks its own steps, not a contract's lifecycle
     if bad:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, " ".join(bad[:3]))
     return out

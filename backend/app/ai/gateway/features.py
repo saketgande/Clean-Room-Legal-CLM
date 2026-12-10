@@ -32,6 +32,15 @@ from enum import StrEnum
 
 from pydantic import BaseModel
 
+from app.ai.schemas import (
+    CaseCategoryOutput,
+    CaseIdentificationOutput,
+    EntityAliasOutput,
+    NoticeEmailVerdict,
+    NoticeReadingOutput,
+    OrderDeadlineOutput,
+)
+
 
 class PromptLayout(StrEnum):
     # Standalone agents: system prompt = the feature's own prompt (+ guard).
@@ -107,7 +116,12 @@ _LABELS: dict[str, tuple[str, str]] = {
     "intake_form_read": ("Intake form read", "Raise a request"),
     "litigation_intake_agent": ("Litigation assessment", "Raise a request"),
     "email_triage_agent": ("Email triage", "Raise a request"),
-    "notice_extraction_agent": ("Notice extraction", "Analysis & extraction"),
+    "notice_reading_agent": ("Notice reading", "Analysis & extraction"),
+    "notice_order_deadline_agent": ("Court order deadlines", "Analysis & extraction"),
+    "notice_email_triage_agent": ("Notice email triage", "Raise a request"),
+    "entity_alias_agent": ("Entity search names", "Analysis & extraction"),
+    "case_identification_agent": ("Court case identification", "Analysis & extraction"),
+    "case_category_agent": ("Court case category", "Analysis & extraction"),
     # Task features (Phase 2).
     "renewal_recommendation": ("Renewal recommendation", "Analysis & extraction"),
     "playbook_expand": ("Playbook expansion", "Redlining"),
@@ -129,10 +143,24 @@ _AGENT_CALL_SHAPE: dict[str, tuple[str | None, int]] = {
     "litigation_intake_agent": ("assess_litigation", 900),
     "email_triage_agent": ("classify_email", 200),
     "plain_language_summary": (None, 500),
-    # 1200, not 700: 700 was sized before the reply carried the typed deadline
-    # block (period, runs_from, quote, clear_days) on top of the register fields.
-    "notice_extraction_agent": ("extract_notice_fields", 1200),
-    "notice_response_agent": (None, 1200),
+    "notice_reading_agent": ("read_legal_notice", 5000),
+    "notice_order_deadline_agent": ("read_order_deadlines", 8000),
+    "notice_email_triage_agent": ("classify_notice_email", 2000),
+    "entity_alias_agent": ("suggest_entity_aliases", 7000),
+    "case_identification_agent": ("explain_case_identification", 5000),
+    "case_category_agent": ("pick_case_category", 5000),
+    "notice_response_agent": (None, 7000),
+}
+
+# Standalone agents whose reply is validated against a Pydantic model; the
+# gateway derives the tool schema from it (the others get a shape check only).
+_AGENT_OUTPUT_MODELS: dict[str, type[BaseModel]] = {
+    "notice_reading_agent": NoticeReadingOutput,
+    "notice_order_deadline_agent": OrderDeadlineOutput,
+    "notice_email_triage_agent": NoticeEmailVerdict,
+    "entity_alias_agent": EntityAliasOutput,
+    "case_identification_agent": CaseIdentificationOutput,
+    "case_category_agent": CaseCategoryOutput,
 }
 
 
@@ -165,6 +193,7 @@ _AGENT_PROMPT_VERSIONS = {
     "notice_extraction_agent": "1.1.0",
     "intake_form_read": "1.1.0",
     "email_triage_agent": "1.1.0",
+    "case_category_agent": "1.1.0",  # + the department answer
 }
 
 
@@ -286,7 +315,7 @@ def build_feature_registry() -> FeatureRegistry:
                 max_tokens=max_tokens,
                 temperature=agent.temperature,
                 tool_name=tool_name,
-                output_model=agent_models.get(agent.id),
+                output_model=_AGENT_OUTPUT_MODELS.get(agent.id) or agent_models.get(agent.id),
             )
         )
     task_models = _task_output_models()

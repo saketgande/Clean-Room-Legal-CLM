@@ -287,7 +287,7 @@ function RoleMembers({ role, members, users, roles, onSetUserRoles }: { role: Ro
 // ================================================================ Teams
 
 type TeamFilter = "all" | "empty" | "inactive";
-type TeamMember = { user_id: string; capacity: number };
+type TeamMember = { user_id: string; capacity: number; is_lead?: boolean };
 
 const TEAM_COLS = "minmax(0,1.8fr) 120px 120px minmax(0,2fr) 52px 92px";
 
@@ -299,7 +299,7 @@ function TeamRow({ t, i, users, onEdit, onDelete, onMembers, onActive }: {
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const showAuth = t.members.some((x) => x.approve_limit);
-  const specs: TeamMember[] = t.members.map((m) => ({ user_id: m.user_id, capacity: m.capacity }));
+  const specs: TeamMember[] = t.members.map((m) => ({ user_id: m.user_id, capacity: m.capacity, is_lead: m.is_lead ?? false }));
   const ids = new Set(specs.map((m) => m.user_id));
   const addable = users.filter((u) => !ids.has(u.id) && q.trim() && `${u.full_name} ${u.email}`.toLowerCase().includes(q.trim().toLowerCase()));
   const save = async (m: TeamMember[]) => { setBusy(true); try { await onMembers(t, m); } finally { setBusy(false); } };
@@ -360,7 +360,7 @@ function TeamRow({ t, i, users, onEdit, onDelete, onMembers, onActive }: {
             {q.trim() && (
               <ul className="rt-pick">
                 {addable.slice(0, 5).map((u) => (
-                  <li key={u.id}><button type="button" disabled={busy} onClick={() => { setQ(""); save([...specs, { user_id: u.id, capacity: 8 }]); }}><Tile name={u.full_name} size={24} /><span className="nm">{u.full_name}<small>{u.email}</small></span><Plus size={14} /></button></li>
+                  <li key={u.id}><button type="button" disabled={busy} onClick={() => { setQ(""); save([...specs, { user_id: u.id, capacity: 8, is_lead: false }]); }}><Tile name={u.full_name} size={24} /><span className="nm">{u.full_name}<small>{u.email}</small></span><Plus size={14} /></button></li>
                 ))}
                 {addable.length === 0 && <li className="rt-dim">No one else matches.</li>}
               </ul>
@@ -459,7 +459,7 @@ export function TeamsView({ teams, users, onNew, onEdit, onDelete, onMembers, on
                     }) : <span className="pill none">Not on a team</span>}
                   </span>
                   <label className="rt-add"><span className="sr-only">Add {u.full_name} to a team</span>
-                    <select value="" onChange={(e) => { const t = teams.find((x) => x.id === e.target.value); if (t) onMembers(t, [...t.members.map((m) => ({ user_id: m.user_id, capacity: m.capacity })), { user_id: u.id, capacity: 8 }]); }}>
+                    <select value="" onChange={(e) => { const t = teams.find((x) => x.id === e.target.value); if (t) onMembers(t, [...t.members.map((m) => ({ user_id: m.user_id, capacity: m.capacity, is_lead: m.is_lead ?? false })), { user_id: u.id, capacity: 8, is_lead: false }]); }}>
                       <option value="">+ Add to team</option>
                       {add.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
                     </select>

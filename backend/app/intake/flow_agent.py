@@ -44,7 +44,11 @@ def flow_catalog(db: Session, org_id: str) -> list[dict]:
         select(Workflow).where(Workflow.org_id == org_id, Workflow.enabled.is_(True)).order_by(Workflow.eval_order.asc())
     ).all()
     out = []
+    from app.workflows.service import is_notice_flow
+
     for f in flows:
+        if is_notice_flow(f.criteria):
+            continue  # notices track their own steps; a request is never suggested one
         # The trademark clearance and response workflows are started by the Trademarks module, for a case it
         # has opened, never chosen for a request by the AI.
         if (f.criteria or {}).get("field") in TRADEMARK_MARKER_FIELDS:

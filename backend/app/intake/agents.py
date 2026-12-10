@@ -15,18 +15,21 @@ import re
 # don't come through an agreement form. Every request filed anywhere — email,
 # Teams, M365 — must carry a type_label that is a form's name or one of these
 # exact strings; never arbitrary free text (e.g. a raw email subject line).
+# Filed from a notice's Legal requests tab; pinned to the "Litigation Support" workflow.
+LITIGATION_SUPPORT = "Litigation Support"
 BUILTIN_EXTRA_TYPES = (
     "IP Question",
     "Vendor Due Diligence",
     "Contract Question",
     "Legal Question — General",
+    LITIGATION_SUPPORT,
     "Other",
 )
 DEFAULT_BUILTIN_EXTRA = "Other"
 
 # Request types that ask Legal a question rather than ask for a document. Words in
 # the question ("our vendor", "the MSA") must never turn them into a drafting job.
-NON_DRAFTABLE_TYPES = frozenset({"Legal Question — General", "IP Question"})
+NON_DRAFTABLE_TYPES = frozenset({"Legal Question — General", "IP Question", LITIGATION_SUPPORT})
 
 # category (from classify() below) -> the closest BUILTIN_EXTRA_TYPES bucket,
 # the type label an email or chat request gets for its category.

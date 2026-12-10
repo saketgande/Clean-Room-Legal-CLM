@@ -80,8 +80,17 @@ class IntakeTeamMember(TableNameMixin, IdMixin, OrgScopedMixin, TimestampMixin, 
     capacity = Column(Integer, nullable=False, default=0)  # 0 = unbounded
     active = Column(Boolean, nullable=False, default=True)
     last_assigned_at = Column(DateTime(timezone=True), nullable=True)  # round-robin cursor
+    is_lead = Column(Boolean, nullable=False, default=False, server_default=text("false"))
 
     team = relationship("IntakeTeam", back_populates="members")
+
+    __table_args__ = (
+        # One lead per team, enforced by the database.
+        Index(
+            "uq_intake_team_member_lead", "team_id", unique=True,
+            postgresql_where=text("is_lead"),
+        ),
+    )
 
 
 class IntakeRequest(
@@ -132,6 +141,16 @@ class IntakeRequest(
     parties = Column(JSON, nullable=True)  # [{name, role, is_person}] — counterparty + adverse/related
     contract_id = Column(
         String(36), ForeignKey("contract.id", ondelete="SET NULL"), nullable=True
+    )
+    # The notice this request was filed from (escalate, move to intake, Ask Legal). use_alter:
+    # notice.intake_request_id points back, and create_all cannot order the cycle.
+    notice_id = Column(
+        String(36),
+        ForeignKey(
+            "notice.id", name="fk_intake_request_notice_id", ondelete="SET NULL", use_alter=True
+        ),
+        index=True,
+        nullable=True,
     )
     # The records picked in the wizard's lookups (the names are also kept in
     # field_values for display). Checked to exist in this org when filed.

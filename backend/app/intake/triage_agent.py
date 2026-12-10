@@ -113,7 +113,11 @@ def triage(db: Session, request: IntakeRequest, *, claude_client=None) -> dict:
     # A request without a form can only be "Used for"-matched by its type. That pin
     # yields to litigation: request.ai_triage isn't saved yet, so the fresh
     # category is checked here (afterwards, _used_for_rank checks the saved one).
-    if set_up and str(result.get("category") or "").strip().lower() == "litigation":
+    # The litigation pin itself ("Litigation Support", filed from a notice) is the exception.
+    from app.intake.agents import LITIGATION_SUPPORT
+
+    if (set_up and str(result.get("category") or "").strip().lower() == "litigation"
+            and (request.type_label or "").strip() != LITIGATION_SUPPORT):
         set_up = None
     if set_up:
         result["flow_suggestion"] = set_up

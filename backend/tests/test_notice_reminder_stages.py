@@ -1,14 +1,14 @@
-"""The reminder sweep has no per-reminder table — it decides what to send by
-comparing a notice's current milestone against the most urgent one already
-stamped on it. That comparison is the whole idempotency mechanism, so these pin
+"""The reminder sweep decides what to send by comparing a deadline's current
+milestone against the most urgent one already stamped on that deadline
+(`notice_deadline.last_reminder_stage`). That comparison is the whole idempotency mechanism, so these pin
 both halves: the milestone thresholds, and the rank ordering that stops the
 daily job re-sending (or, worse, walking backwards from 'overdue' to 't7').
 """
 
 import pytest
 
+from app.notices.deadlines import AT_RISK_DAYS, reminder_stage_for
 from app.notices.models import REMINDER_STAGE_RANK, REMINDER_STAGES
-from app.notices.service import AT_RISK_DAYS, reminder_stage_for
 
 # --- thresholds ------------------------------------------------------------
 

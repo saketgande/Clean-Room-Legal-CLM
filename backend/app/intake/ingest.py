@@ -20,12 +20,13 @@ import html as html_mod
 import io
 import logging
 import re
+from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 
 import httpx
 from fastapi import HTTPException
-from sqlalchemy import func
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -533,6 +534,9 @@ class IngestService:
         filed, latest = [], watermark
         for m in messages:
             sender = ((m.get("from") or {}).get("emailAddress") or {}).get("address")
+            if self._file_if_legal_notice(m, sender, anchor_user.org_id, headers, filed):
+                latest = m.get("receivedDateTime") or latest
+                continue
             out = self.ingest_message(source="email", from_email=sender,
                                  subject=m.get("subject") or "", body=_graph_body_text(m),
                                  external_message_id=m["id"],
@@ -569,6 +573,34 @@ class IngestService:
             self._set_watermark(anchor_user.org_id, latest)
             db.commit()
         return {"status": "ok", "fetched": len(messages), "filed": filed}
+
+    def _file_if_legal_notice(self, m: dict, sender: str | None, org_id: str, headers: dict,
+                              filed: list) -> bool:
+        """A court/legal notice goes to the notices module, not intake: no request, no
+        auto-ack. Already filed as a notice -> skipped the same way."""
+        from app.notices import mail
+
+        if mail.already_filed(self.db, org_id, m["id"]):
+            return True
+        if self.db.scalar(select(IntakeRequest.id).where(IntakeRequest.external_message_id == m["id"])):
+            return False  # already an intake request: a redelivery, no second classification
+        try:
+            files = _graph_attachments(m["id"], headers) if m.get("hasAttachments") else []
+            subject, body = m.get("subject") or "", _graph_body_text(m)
+            if not mail.is_legal_notice(self.db, org_id, subject, body, [f[0] for f in files]):
+                return False
+            received = m.get("receivedDateTime")
+            out = mail.file_email_as_notice(
+                self.db, org_id=org_id, from_email=sender, subject=subject, body=body,
+                received_at=datetime.fromisoformat(received) if received else None,
+                external_message_id=m["id"], attachments=files,
+            )
+        except Exception:
+            logger.warning("filing message %s as a notice failed; using intake", m.get("id"), exc_info=True)
+            self.db.rollback()
+            return False
+        filed.append({**out, "notice": True})
+        return True
 
     def handle_teams_activity(self, activity: dict) -> dict:
         """Teams outgoing-webhook command grammar: `help`, `status REQ-####`,

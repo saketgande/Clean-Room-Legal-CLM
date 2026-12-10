@@ -75,3 +75,19 @@ describe("editing a counterparty that was made before the rule", () => {
     expect(save).toBeEnabled();
   });
 });
+
+describe("search names of a legal entity", () => {
+  it("are shown read-only with a link to Entities; Save sends no aliases", async () => {
+    h.partiesApi.entities.mockResolvedValue([{ id: "le1", name: "Us Ltd", jurisdiction: null, authorised_signatory: null, registered_address: null, active: true, aliases: ["Us Limited"] }]);
+    h.partiesApi.updateEntity.mockResolvedValue({});
+    mount();
+    const row = (await screen.findByText("Us Ltd")).closest("tr")!;
+    fireEvent.click(within(row).getByRole("button", { name: /Edit/ }));
+    expect(dialog().getByText("Us Limited")).toBeInTheDocument();
+    expect(dialog().queryByLabelText("Add name")).toBeNull();
+    expect(dialog().getByRole("link", { name: /Notices → Entities/ })).toHaveAttribute("href", "/notices/entities?entity=le1");
+    fireEvent.click(dialog().getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(h.partiesApi.updateEntity).toHaveBeenCalled());
+    expect(h.partiesApi.updateEntity.mock.calls[0][1]).not.toHaveProperty("aliases");
+  });
+});

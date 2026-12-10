@@ -70,7 +70,26 @@ from app.intake.models import (
 )
 from app.jobs.models import JobRun
 from app.menu_security.models import ActionLevel, MenuItem, RoleScreenAccess, Screen
-from app.notices.models import Notice, NoticeDocument, NoticeEvent
+from app.notices.court.models import (
+    CourtCase,
+    CourtCaseCandidate,
+    CourtCaseChange,
+    CourtCaseOrder,
+    CourtProviderCall,
+    CourtSyncRun,
+)
+from app.notices.models import (
+    Notice,
+    NoticeCategory,
+    NoticeCourtFact,
+    NoticeDeadline,
+    NoticeDepartmentViewer,
+    NoticeDocument,
+    NoticeEvent,
+    NoticeHearing,
+    NoticeRoutingRule,
+    NoticeRun,
+)
 from app.notifications.models import Notification
 from app.obligations.models import Obligation, ObligationReminder
 from app.org_structure.models import Delegation, OrgUnit
@@ -135,6 +154,12 @@ __all__ = [
     "ContractTextSnapshot",
     "ContractVersion",
     "Counterparty",
+    "CourtCase",
+    "CourtCaseCandidate",
+    "CourtCaseChange",
+    "CourtCaseOrder",
+    "CourtProviderCall",
+    "CourtSyncRun",
     "Delegation",
     "DocumentExtract",
     "DraftingTemplateCheck",
@@ -155,8 +180,15 @@ __all__ = [
     "LegalEntity",
     "MenuItem",
     "Notice",
+    "NoticeCategory",
+    "NoticeCourtFact",
+    "NoticeDeadline",
+    "NoticeDepartmentViewer",
     "NoticeDocument",
     "NoticeEvent",
+    "NoticeHearing",
+    "NoticeRoutingRule",
+    "NoticeRun",
     "Notification",
     "Obligation",
     "ObligationReminder",

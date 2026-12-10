@@ -44,6 +44,9 @@ const config: Config = {
         // Each has a solid (text/icon/border) and a -subtle (badge/banner bg).
         success: "rgb(var(--color-success) / <alpha-value>)",
         "success-subtle": "rgb(var(--color-success-subtle) / <alpha-value>)",
+        us: "rgb(var(--color-us) / <alpha-value>)",
+        "us-subtle": "rgb(var(--color-us-subtle) / <alpha-value>)",
+        "us-series": "rgb(var(--color-us-series) / <alpha-value>)",
         warning: "rgb(var(--color-warning) / <alpha-value>)",
         "warning-subtle": "rgb(var(--color-warning-subtle) / <alpha-value>)",
         danger: "rgb(var(--color-danger) / <alpha-value>)",

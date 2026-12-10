@@ -375,6 +375,28 @@ async def _run_ai_job(job_id: str) -> dict:
             # One paid review of a drafting template. It records every outcome on the check and
             # the job itself and never raises, so the retry decorator can't buy a second review.
             await run_check_job(db, job)
+        elif job.job_type == "notice_reading":
+            from app.notices.reading import run_reading_job
+
+            # Marks the job SUCCEEDED or FAILED itself (a notice parked at "matching" keeps its
+            # job succeeded), so nothing here may re-mark it.
+            await run_reading_job(db, job)
+        elif job.job_type == "notice_order_reading":
+            from app.notices.court.orders import run_order_reading_job
+
+            # Marks the job SUCCEEDED or FAILED itself; a failed call leaves no deadline.
+            await run_order_reading_job(db, job)
+        elif job.job_type == "court_discovery":
+            from app.notices.court.discovery import run_discovery_job
+
+            # Sync: pages the court search per name, commits per page, marks its own job and never raises a
+            # provider error (a failed name or a closed gate is recorded on the run).
+            run_discovery_job(db, job)
+        elif job.job_type == "court_identification":
+            from app.notices.court.identification import run_identification_job
+
+            # Confirms an identified case or has the AI explain a needs_review one; marks its own job.
+            await run_identification_job(db, job)
         elif job.job_type in _TABULAR_JOB_TYPES:
             await _run_tabular_job(db, job)
         else:
@@ -1593,24 +1615,128 @@ def prune_resource_timeline_event() -> dict:
     }
 
 
-@celery_app.task
-def send_notice_reminders() -> dict:
-    """Daily: chase notices approaching or past their statutory response
-    deadline, across every org.
-
-    Idempotent by construction — the sweep only notifies when a notice's
-    milestone (7 days out / 3 days out / due today / lapsed) is more urgent than
-    the last one recorded on it, so re-running it the same day sends nothing.
-    Answered and closed notices fall out of the query, which is what stops the
-    chasing once the work is actually done.
-
-    Org-agnostic counterpart of the per-org POST /notices/run-reminders.
-    """
-    from app.notices.service import NoticesService
+def _notice_sweep(sweep) -> dict:
+    """Run one notice sweep, then send the emails it queued (each row ends sent, mocked or failed)."""
+    from app.notices.alerts import deliver_queued_emails
 
     db = SessionLocal()
     try:
-        return NoticesService(db).run_reminders()
+        out = sweep(db)
+        db.commit()
+        out["emails"] = asyncio.run(deliver_queued_emails(db))
+        db.commit()
+        return out
+    finally:
+        db.close()
+
+
+@celery_app.task
+def send_notice_reminders() -> dict:
+    """Daily: remind owners once per stage per deadline (idempotent, see deadlines)."""
+    from app.notices.deadlines import run_deadline_reminders
+
+    return _notice_sweep(run_deadline_reminders)
+
+
+@celery_app.task
+def notice_weekly_digest() -> dict:
+    """Monday 02:00 UTC (07:30 IST): the weekly notice digest. run_weekly_digest only flushes, so commit here."""
+    from app.notices.digest import run_weekly_digest
+
+    db = SessionLocal()
+    try:
+        out = run_weekly_digest(db)
+        db.commit()
+        return out
+    finally:
+        db.close()
+
+
+@celery_app.task
+def notice_workflow_tick() -> dict:
+    """Daily: start "hearing coming up" notice workflows for hearings now inside their window (no AI)."""
+    from app.notices.triggers import tick
+
+    db = SessionLocal()
+    try:
+        return tick(db)
+    finally:
+        db.close()
+
+
+@celery_app.task
+def notice_ack_watch() -> dict:
+    """Every 15 minutes: chase notices nobody has acknowledged in time."""
+    from app.notices.alerts import run_ack_watch
+
+    return _notice_sweep(run_ack_watch)
+
+
+@celery_app.task
+def court_sync_tick(chain: bool = False) -> dict:
+    """Every 2 minutes (and after a link / Refresh now): advance court checks. Single-flight inside
+    run_tick. While refreshes pend it re-queues itself in 15 s instead of waiting in a worker; only
+    a tick that asked for refreshes, or one of that chain, does so, so the 2-minute beat cannot
+    pile up chains (ponytail: two chains can overlap briefly; the lock makes that harmless)."""
+    from app.notices.court.sync import run_tick
+
+    db = SessionLocal()
+    try:
+        out = run_tick(db)
+    finally:
+        db.close()
+    if out.get("pending") and (chain or out.get("refreshes_asked")):
+        court_sync_tick.apply_async(kwargs={"chain": True}, countdown=15)
+    return out
+
+
+@celery_app.task
+def court_sync_schedule() -> dict:
+    """01:00 UTC: queue the day's court checks for every org, then start a tick to work them."""
+    from app.core.database import utcnow
+    from app.notices.court.provider_calls import court_mode
+    from app.notices.court.sync import schedule_due_checks
+    from app.organizations.models import Organization
+
+    if court_mode() == "off":  # the gate is closed: queue nothing that could not run
+        return {"skipped": "gate_closed"}
+    db = SessionLocal()
+    try:
+        out = {"queued": 0}
+        for org_id in db.scalars(select(Organization.id)).all():
+            res = schedule_due_checks(db, org_id, today=utcnow().date())
+            out["queued"] += res["queued"] + res["final_checks"]
+            db.commit()
+    finally:
+        db.close()
+    court_sync_tick.delay()
+    return out
+
+
+@celery_app.task
+def court_discovery() -> dict:
+    """01:30 UTC: the daily 30-day search for every entity someone has searched. Each entity's run is
+    its own job, single-flight inside `start`, so no tick lock and no retry."""
+    from app.core.database import utcnow
+    from app.notices.court.discovery import run_all
+
+    db = SessionLocal()
+    try:
+        return run_all(db, today=utcnow().date())
+    finally:
+        db.close()
+
+
+@celery_app.task
+def deliver_notice_emails(ids: list[str] | None = None) -> dict:
+    """Send queued notice emails (dispatched after the commit that queued them)."""
+    from app.notices.alerts import deliver_queued_emails
+
+    db = SessionLocal()
+    try:
+        out = asyncio.run(deliver_queued_emails(db, ids=ids))
+        db.commit()
+        return out
     finally:
         db.close()
 

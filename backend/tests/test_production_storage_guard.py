@@ -24,6 +24,8 @@ def _production(**overrides):
         docusign_connect_hmac_key="k" * 32, app_base_url="https://clm.example.com",
         storage_backend="s3", s3_bucket="clm-contracts", allow_local_storage_in_production=False,
         disable_rbac=False,
+        # Court sync gate stays off (no key needed); conftest forces MOCK_ECOURTS on, so lock it down.
+        mock_ecourts=False, court_sync_enabled=False,
         # Reminders are emailed through Resend; CI has no .env, so a safe config names its own.
         resend_api_key="re_test_key", resend_from_email="legal@clm.example.org",
     )

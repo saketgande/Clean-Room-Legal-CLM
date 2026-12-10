@@ -298,17 +298,8 @@ class SendForNegotiationInput(BaseModel):
 
 
 class ListNoticesInput(BaseModel):
-    status: str | None = Field(default=None, description="filter, e.g. 'open', 'overdue', 'draft'")
+    status: str | None = Field(default=None, description="filter: draft, open, acknowledged, responded, escalated, closed, or overdue")
     overdue_only: bool = False
-
-
-class CreateNoticeInput(BaseModel):
-    subject: str
-    counterparty_name: str
-    direction: str = Field(default="received", pattern="^(received|sent)$")
-    notice_type: str = Field(default="other")
-    description: str = ""
-    contract_id: str | None = None
 
 
 class NoticeRef(BaseModel):
@@ -323,9 +314,8 @@ class ListRenewalsInput(BaseModel):
     limit: int = Field(default=25, ge=1, le=100)
 
 
-_register("list_notices", "List legal notices (received/sent) on the register, optionally filtered by status or overdue.", AssistantToolCategory.READ_ONLY, "contract:read", ListNoticesInput)
-_register("create_notice", "Log a legal notice on the register (a received demand/notice, or an outbound one).", AssistantToolCategory.MUTATING, "contract:update", CreateNoticeInput)
-_register("draft_notice_response", "AI-draft a response to a notice on the register.", AssistantToolCategory.MUTATING, "contract:update", NoticeRef)
+_register("list_notices", "List the legal notices assigned to you (or all, for legal staff): ref, subject, status, owner, next deadline and court status. Optionally filter by status or overdue.", AssistantToolCategory.READ_ONLY, "notice:assigned", ListNoticesInput)
+_register("draft_notice_response", "AI-draft a response to a notice on the register.", AssistantToolCategory.MUTATING, "notice:assigned", NoticeRef)
 _register("complete_obligation", "Mark a contract obligation as completed.", AssistantToolCategory.MUTATING, "obligation:update", CompleteObligationInput)
 _register("list_renewals", "List upcoming contract renewal events and their decisions.", AssistantToolCategory.READ_ONLY, "contract:read", ListRenewalsInput)
 
@@ -372,7 +362,7 @@ _register(
     AssistantToolCategory.READ_ONLY, "contract:read", ContractHandleInput,
 )
 _register("list_my_approvals", "List approvals pending your decision.", AssistantToolCategory.READ_ONLY, "contract:approve", EmptyInput)
-_register("read_notice", "Read a legal notice's full details.", AssistantToolCategory.READ_ONLY, "contract:read", NoticeRef)
+_register("read_notice", "Read a legal notice's full details.", AssistantToolCategory.READ_ONLY, "notice:assigned", NoticeRef)
 _register("get_signature_link", "Get the link to sign a request's contract — the user clicks it to review and sign in the app.", AssistantToolCategory.READ_ONLY, "contract:read", SignatureLinkInput)
 _register("add_contract_comment", "Add a comment to a contract (internal, or shared with the counterparty).", AssistantToolCategory.MUTATING, "contract:update", AddCommentInput, confirmation_policy="required")
 _register("send_for_negotiation", "Send a request's contract out for negotiation — create a counterparty share link, or notify an internal team.", AssistantToolCategory.EXTERNAL_ACTION, "contract_file:share", SendForNegotiationInput, confirmation_policy="required")

@@ -619,6 +619,102 @@
       "type": "calls"
     },
     {
+      "from": "endpoint_client_fn:courtApi.confirmCase",
+      "matched": false,
+      "to": null,
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:courtApi.discovery",
+      "matched": false,
+      "to": null,
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:courtApi.discoveryCase",
+      "matched": false,
+      "to": null,
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:courtApi.enterFacts",
+      "matched": false,
+      "to": null,
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:courtApi.fetchOrderDocument",
+      "matched": false,
+      "to": null,
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:courtApi.history",
+      "matched": false,
+      "to": null,
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:courtApi.identificationSettings",
+      "matched": false,
+      "to": null,
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:courtApi.leaveUnlinked",
+      "matched": false,
+      "to": null,
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:courtApi.link",
+      "matched": false,
+      "to": null,
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:courtApi.panel",
+      "matched": false,
+      "to": null,
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:courtApi.refresh",
+      "matched": false,
+      "to": null,
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:courtApi.rejectCase",
+      "matched": false,
+      "to": null,
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:courtApi.run",
+      "matched": false,
+      "to": null,
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:courtApi.saveIdentificationSettings",
+      "matched": false,
+      "to": null,
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:courtApi.search",
+      "matched": false,
+      "to": null,
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:courtApi.unlink",
+      "matched": false,
+      "to": null,
+      "type": "calls"
+    },
+    {
       "from": "endpoint_client_fn:debugApi.configStatus",
       "matched": true,
       "to": "endpoint:debug:GET:/debug/config-status",
@@ -1069,33 +1165,207 @@
       "type": "calls"
     },
     {
-      "from": "endpoint_client_fn:noticesApi.addDocument",
+      "from": "endpoint_client_fn:noticeAdminApi.courtOverview",
+      "matched": false,
+      "to": null,
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticeAdminApi.createCategory",
+      "matched": true,
+      "to": "endpoint:notices:POST:/notices/categories",
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticeAdminApi.createRule",
+      "matched": true,
+      "to": "endpoint:notices:POST:/notices/routing-rules",
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticeAdminApi.providerCheck",
+      "matched": false,
+      "to": null,
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticeAdminApi.refreshStale",
+      "matched": false,
+      "to": null,
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticeAdminApi.reorderCategories",
+      "matched": true,
+      "to": "endpoint:notices:POST:/notices/categories/reorder",
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticeAdminApi.reorderRules",
+      "matched": true,
+      "to": "endpoint:notices:POST:/notices/routing-rules/reorder",
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticeAdminApi.rules",
+      "matched": true,
+      "to": "endpoint:notices:GET:/notices/routing-rules",
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticeAdminApi.updateCategory",
+      "matched": true,
+      "to": "endpoint:notices:PATCH:/notices/categories/{category_id}",
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticeAdminApi.updateCourtSettings",
+      "matched": false,
+      "to": null,
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticeAdminApi.updateRule",
+      "matched": true,
+      "to": "endpoint:notices:PATCH:/notices/routing-rules/{rule_id}",
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticesApi.acknowledge",
+      "matched": true,
+      "to": "endpoint:notices:POST:/notices/{notice_id}/acknowledge",
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticesApi.addDeadline",
+      "matched": true,
+      "to": "endpoint:notices:POST:/notices/{notice_id}/deadlines",
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticesApi.addDeptViewer",
+      "matched": false,
+      "to": null,
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticesApi.addHearing",
+      "matched": true,
+      "to": "endpoint:notices:POST:/notices/{notice_id}/hearings",
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticesApi.askLegal",
+      "matched": true,
+      "to": "endpoint:notices:POST:/notices/{notice_id}/legal-requests",
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticesApi.assignees",
+      "matched": true,
+      "to": "endpoint:notices:GET:/notices/assignees",
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticesApi.attach",
       "matched": true,
       "to": "endpoint:notices:POST:/notices/{notice_id}/documents",
       "type": "calls"
     },
     {
-      "from": "endpoint_client_fn:noticesApi.addNote",
+      "from": "endpoint_client_fn:noticesApi.bulk",
       "matched": true,
-      "to": "endpoint:notices:POST:/notices/{notice_id}/notes",
+      "to": "endpoint:notices:POST:/notices/bulk",
       "type": "calls"
     },
     {
-      "from": "endpoint_client_fn:noticesApi.create",
+      "from": "endpoint_client_fn:noticesApi.cancelDeadline",
       "matched": true,
-      "to": "endpoint:notices:POST:/notices",
+      "to": "endpoint:notices:POST:/notices/{notice_id}/deadlines/{deadline_id}/cancel",
       "type": "calls"
     },
     {
-      "from": "endpoint_client_fn:noticesApi.deleteDocument",
-      "matched": true,
-      "to": "endpoint:notices:DELETE:/notices/{notice_id}/documents/{document_id}",
+      "from": "endpoint_client_fn:noticesApi.cases",
+      "matched": false,
+      "to": null,
       "type": "calls"
     },
     {
-      "from": "endpoint_client_fn:noticesApi.draftResponse",
+      "from": "endpoint_client_fn:noticesApi.categories",
       "matched": true,
-      "to": "endpoint:notices:POST:/notices/{notice_id}/draft-response",
+      "to": "endpoint:notices:GET:/notices/categories",
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticesApi.clearDuplicate",
+      "matched": true,
+      "to": "endpoint:notices:POST:/notices/{notice_id}/duplicate/clear",
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticesApi.close",
+      "matched": true,
+      "to": "endpoint:notices:POST:/notices/{notice_id}/close",
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticesApi.completeStep",
+      "matched": true,
+      "to": "endpoint:notices:POST:/notices/{notice_id}/steps/{step_id}/complete",
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticesApi.confirmDeadline",
+      "matched": true,
+      "to": "endpoint:notices:POST:/notices/{notice_id}/deadlines/{deadline_id}/confirm",
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticesApi.createOutgoing",
+      "matched": true,
+      "to": "endpoint:notices:POST:/notices/outgoing",
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticesApi.department",
+      "matched": false,
+      "to": null,
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticesApi.departments",
+      "matched": true,
+      "to": "endpoint:notices:GET:/notices/departments",
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticesApi.deptViewers",
+      "matched": false,
+      "to": null,
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticesApi.downloadDocument",
+      "matched": false,
+      "to": null,
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticesApi.downloadQuarterlyXlsx",
+      "matched": false,
+      "to": null,
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticesApi.draftReply",
+      "matched": true,
+      "to": "endpoint:notices:POST:/notices/{notice_id}/draft-reply",
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticesApi.entities",
+      "matched": false,
+      "to": null,
       "type": "calls"
     },
     {
@@ -1105,9 +1375,9 @@
       "type": "calls"
     },
     {
-      "from": "endpoint_client_fn:noticesApi.extract",
+      "from": "endpoint_client_fn:noticesApi.fix",
       "matched": true,
-      "to": "endpoint:notices:POST:/notices/extract",
+      "to": "endpoint:notices:GET:/notices/fix",
       "type": "calls"
     },
     {
@@ -1117,9 +1387,87 @@
       "type": "calls"
     },
     {
+      "from": "endpoint_client_fn:noticesApi.hearings",
+      "matched": true,
+      "to": "endpoint:notices:GET:/notices/{notice_id}/hearings",
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticesApi.legalHold",
+      "matched": true,
+      "to": "endpoint:notices:POST:/notices/{notice_id}/legal-hold",
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticesApi.legalRequests",
+      "matched": true,
+      "to": "endpoint:notices:GET:/notices/{notice_id}/legal-requests",
+      "type": "calls"
+    },
+    {
       "from": "endpoint_client_fn:noticesApi.list",
       "matched": false,
       "to": null,
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticesApi.markSent",
+      "matched": true,
+      "to": "endpoint:notices:POST:/notices/{notice_id}/mark-sent",
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticesApi.moveToIntake",
+      "matched": true,
+      "to": "endpoint:notices:POST:/notices/{notice_id}/move-to-intake",
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticesApi.notOurs",
+      "matched": true,
+      "to": "endpoint:notices:POST:/notices/{notice_id}/not-ours",
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticesApi.portfolio",
+      "matched": false,
+      "to": null,
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticesApi.previewDeadline",
+      "matched": true,
+      "to": "endpoint:notices:POST:/notices/deadline-preview",
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticesApi.quarterlyReport",
+      "matched": false,
+      "to": null,
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticesApi.readAgain",
+      "matched": true,
+      "to": "endpoint:notices:POST:/notices/{notice_id}/read-again",
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticesApi.reassign",
+      "matched": true,
+      "to": "endpoint:notices:POST:/notices/{notice_id}/reassign",
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticesApi.recordOutcome",
+      "matched": true,
+      "to": "endpoint:notices:POST:/notices/{notice_id}/hearings/{hearing_id}/outcome",
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticesApi.recordResponse",
+      "matched": true,
+      "to": "endpoint:notices:POST:/notices/{notice_id}/response",
       "type": "calls"
     },
     {
@@ -1129,15 +1477,57 @@
       "type": "calls"
     },
     {
-      "from": "endpoint_client_fn:noticesApi.runReminders",
-      "matched": true,
-      "to": "endpoint:notices:POST:/notices/run-reminders",
+      "from": "endpoint_client_fn:noticesApi.removeDeptViewer",
+      "matched": false,
+      "to": null,
       "type": "calls"
     },
     {
-      "from": "endpoint_client_fn:noticesApi.setStatus",
+      "from": "endpoint_client_fn:noticesApi.replaceDeadline",
       "matched": true,
-      "to": "endpoint:notices:POST:/notices/{notice_id}/status",
+      "to": "endpoint:notices:POST:/notices/{notice_id}/deadlines/{deadline_id}/replace",
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticesApi.review",
+      "matched": true,
+      "to": "endpoint:notices:POST:/notices/{notice_id}/review",
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticesApi.reviewUpdates",
+      "matched": true,
+      "to": "endpoint:notices:POST:/notices/{notice_id}/court-updates/review",
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticesApi.searchEntity",
+      "matched": false,
+      "to": null,
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticesApi.searchNames",
+      "matched": false,
+      "to": null,
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticesApi.setDocumentDate",
+      "matched": true,
+      "to": "endpoint:notices:PATCH:/notices/{notice_id}/documents/{document_id}",
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticesApi.setLegalHold",
+      "matched": true,
+      "to": "endpoint:notices:POST:/notices/{notice_id}/legal-hold",
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticesApi.settlementOffer",
+      "matched": true,
+      "to": "endpoint:notices:POST:/notices/{notice_id}/settlement-offer",
       "type": "calls"
     },
     {
@@ -1150,6 +1540,24 @@
       "from": "endpoint_client_fn:noticesApi.update",
       "matched": true,
       "to": "endpoint:notices:PATCH:/notices/{notice_id}",
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticesApi.upload",
+      "matched": true,
+      "to": "endpoint:notices:POST:/notices/upload",
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticesApi.week",
+      "matched": false,
+      "to": null,
+      "type": "calls"
+    },
+    {
+      "from": "endpoint_client_fn:noticesApi.workflows",
+      "matched": false,
+      "to": null,
       "type": "calls"
     },
     {
@@ -3388,6 +3796,11 @@
     },
     {
       "from": "domain:backend:integrations",
+      "to": "integration:ecourts",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:integrations",
       "to": "integration:reducto",
       "type": "contains"
     },
@@ -3523,12 +3936,42 @@
     },
     {
       "from": "domain:backend:notices",
-      "to": "endpoint:notices:DELETE:/notices/{notice_id}/documents/{document_id}",
+      "to": "endpoint:notices:GET:/notices",
       "type": "contains"
     },
     {
       "from": "domain:backend:notices",
-      "to": "endpoint:notices:GET:/notices",
+      "to": "endpoint:notices:GET:/notices/assignees",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "endpoint:notices:GET:/notices/cases",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "endpoint:notices:GET:/notices/categories",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "endpoint:notices:GET:/notices/departments",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "endpoint:notices:GET:/notices/fix",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "endpoint:notices:GET:/notices/routing-rules",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "endpoint:notices:GET:/notices/search-names",
       "type": "contains"
     },
     {
@@ -3538,7 +3981,42 @@
     },
     {
       "from": "domain:backend:notices",
+      "to": "endpoint:notices:GET:/notices/week",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "endpoint:notices:GET:/notices/workflows",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
       "to": "endpoint:notices:GET:/notices/{notice_id}",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "endpoint:notices:GET:/notices/{notice_id}/documents/{document_id}/content",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "endpoint:notices:GET:/notices/{notice_id}/hearings",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "endpoint:notices:GET:/notices/{notice_id}/legal-requests",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "endpoint:notices:PATCH:/notices/categories/{category_id}",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "endpoint:notices:PATCH:/notices/routing-rules/{rule_id}",
       "type": "contains"
     },
     {
@@ -3548,17 +4026,97 @@
     },
     {
       "from": "domain:backend:notices",
-      "to": "endpoint:notices:POST:/notices",
+      "to": "endpoint:notices:PATCH:/notices/{notice_id}/documents/{document_id}",
       "type": "contains"
     },
     {
       "from": "domain:backend:notices",
-      "to": "endpoint:notices:POST:/notices/extract",
+      "to": "endpoint:notices:POST:/notices/bulk",
       "type": "contains"
     },
     {
       "from": "domain:backend:notices",
-      "to": "endpoint:notices:POST:/notices/run-reminders",
+      "to": "endpoint:notices:POST:/notices/categories",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "endpoint:notices:POST:/notices/categories/reorder",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "endpoint:notices:POST:/notices/deadline-preview",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "endpoint:notices:POST:/notices/outgoing",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "endpoint:notices:POST:/notices/routing-rules",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "endpoint:notices:POST:/notices/routing-rules/reorder",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "endpoint:notices:POST:/notices/search-names/entities",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "endpoint:notices:POST:/notices/search-names/resolve",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "endpoint:notices:POST:/notices/search-names/{entity_id}/suggest",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "endpoint:notices:POST:/notices/upload",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "endpoint:notices:POST:/notices/{notice_id}/acknowledge",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "endpoint:notices:POST:/notices/{notice_id}/close",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "endpoint:notices:POST:/notices/{notice_id}/court-updates/review",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "endpoint:notices:POST:/notices/{notice_id}/deadlines",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "endpoint:notices:POST:/notices/{notice_id}/deadlines/{deadline_id}/cancel",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "endpoint:notices:POST:/notices/{notice_id}/deadlines/{deadline_id}/confirm",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "endpoint:notices:POST:/notices/{notice_id}/deadlines/{deadline_id}/replace",
       "type": "contains"
     },
     {
@@ -3568,7 +4126,12 @@
     },
     {
       "from": "domain:backend:notices",
-      "to": "endpoint:notices:POST:/notices/{notice_id}/draft-response",
+      "to": "endpoint:notices:POST:/notices/{notice_id}/draft-reply",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "endpoint:notices:POST:/notices/{notice_id}/duplicate/clear",
       "type": "contains"
     },
     {
@@ -3578,17 +4141,97 @@
     },
     {
       "from": "domain:backend:notices",
-      "to": "endpoint:notices:POST:/notices/{notice_id}/notes",
+      "to": "endpoint:notices:POST:/notices/{notice_id}/hearings",
       "type": "contains"
     },
     {
       "from": "domain:backend:notices",
-      "to": "endpoint:notices:POST:/notices/{notice_id}/status",
+      "to": "endpoint:notices:POST:/notices/{notice_id}/hearings/{hearing_id}/outcome",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "endpoint:notices:POST:/notices/{notice_id}/legal-hold",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "endpoint:notices:POST:/notices/{notice_id}/legal-requests",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "endpoint:notices:POST:/notices/{notice_id}/mark-sent",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "endpoint:notices:POST:/notices/{notice_id}/move-to-intake",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "endpoint:notices:POST:/notices/{notice_id}/not-ours",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "endpoint:notices:POST:/notices/{notice_id}/read-again",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "endpoint:notices:POST:/notices/{notice_id}/reassign",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "endpoint:notices:POST:/notices/{notice_id}/response",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "endpoint:notices:POST:/notices/{notice_id}/review",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "endpoint:notices:POST:/notices/{notice_id}/settlement-offer",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "endpoint:notices:POST:/notices/{notice_id}/steps/{step_id}/complete",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "endpoint:notices:PUT:/notices/search-names/{entity_id}",
       "type": "contains"
     },
     {
       "from": "domain:backend:notices",
       "to": "model:notices:Notice",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "model:notices:NoticeCategory",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "model:notices:NoticeCourtFact",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "model:notices:NoticeDeadline",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "model:notices:NoticeDepartmentViewer",
       "type": "contains"
     },
     {
@@ -3599,6 +4242,21 @@
     {
       "from": "domain:backend:notices",
       "to": "model:notices:NoticeEvent",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "model:notices:NoticeHearing",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "model:notices:NoticeRoutingRule",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:notices",
+      "to": "model:notices:NoticeRun",
       "type": "contains"
     },
     {
@@ -4513,7 +5171,82 @@
     },
     {
       "from": "domain:frontend:notices",
+      "to": "page:/notices/cases",
+      "type": "contains"
+    },
+    {
+      "from": "domain:frontend:notices",
+      "to": "page:/notices/department",
+      "type": "contains"
+    },
+    {
+      "from": "domain:frontend:notices",
+      "to": "page:/notices/desk",
+      "type": "contains"
+    },
+    {
+      "from": "domain:frontend:notices",
+      "to": "page:/notices/discovery",
+      "type": "contains"
+    },
+    {
+      "from": "domain:frontend:notices",
+      "to": "page:/notices/entities",
+      "type": "contains"
+    },
+    {
+      "from": "domain:frontend:notices",
+      "to": "page:/notices/fix",
+      "type": "contains"
+    },
+    {
+      "from": "domain:frontend:notices",
+      "to": "page:/notices/portfolio",
+      "type": "contains"
+    },
+    {
+      "from": "domain:frontend:notices",
+      "to": "page:/notices/portfolio/report",
+      "type": "contains"
+    },
+    {
+      "from": "domain:frontend:notices",
+      "to": "page:/notices/register",
+      "type": "contains"
+    },
+    {
+      "from": "domain:frontend:notices",
+      "to": "page:/notices/reports",
+      "type": "contains"
+    },
+    {
+      "from": "domain:frontend:notices",
+      "to": "page:/notices/review",
+      "type": "contains"
+    },
+    {
+      "from": "domain:frontend:notices",
+      "to": "page:/notices/triage",
+      "type": "contains"
+    },
+    {
+      "from": "domain:frontend:notices",
+      "to": "page:/notices/workflows",
+      "type": "contains"
+    },
+    {
+      "from": "domain:frontend:notices",
       "to": "page:/notices/{id}",
+      "type": "contains"
+    },
+    {
+      "from": "domain:frontend:notices",
+      "to": "page:/notices/{id}/match",
+      "type": "contains"
+    },
+    {
+      "from": "domain:frontend:notices",
+      "to": "page:/notices/{id}/review",
       "type": "contains"
     },
     {
@@ -5519,6 +6252,13 @@
       "type": "fk"
     },
     {
+      "column": "notice_id",
+      "from": "model:intake:IntakeRequest",
+      "resolved": true,
+      "to": "model:notices:Notice",
+      "type": "fk"
+    },
+    {
       "column": "counterparty_id",
       "from": "model:intake:IntakeRequest",
       "resolved": true,
@@ -5607,41 +6347,6 @@
       "from": "model:menu_security:RoleScreenAccess",
       "resolved": true,
       "to": "model:org_structure:OrgUnit",
-      "type": "fk"
-    },
-    {
-      "column": "owner_user_id",
-      "from": "model:notices:Notice",
-      "resolved": true,
-      "to": "model:auth:User",
-      "type": "fk"
-    },
-    {
-      "column": "contract_id",
-      "from": "model:notices:Notice",
-      "resolved": true,
-      "to": "model:contracts:Contract",
-      "type": "fk"
-    },
-    {
-      "column": "escalated_intake_request_id",
-      "from": "model:notices:Notice",
-      "resolved": true,
-      "to": "model:intake:IntakeRequest",
-      "type": "fk"
-    },
-    {
-      "column": "notice_id",
-      "from": "model:notices:NoticeDocument",
-      "resolved": true,
-      "to": "model:notices:Notice",
-      "type": "fk"
-    },
-    {
-      "column": "notice_id",
-      "from": "model:notices:NoticeEvent",
-      "resolved": true,
-      "to": "model:notices:Notice",
       "type": "fk"
     },
     {
@@ -6660,32 +7365,81 @@
       "from": "migration:0080_merge_drl_saket",
       "to": "migration:0079_drop_nda_check",
       "type": "migration_down"
+    },
+    {
+      "from": "migration:0084_notice_court_sync",
+      "to": "migration:0080_merge_drl_saket",
+      "type": "migration_down"
+    },
+    {
+      "from": "migration:0085_notice_assigned_perm",
+      "to": "migration:0084_notice_court_sync",
+      "type": "migration_down"
+    },
+    {
+      "from": "migration:0086_notice_simplified",
+      "to": "migration:0085_notice_assigned_perm",
+      "type": "migration_down"
+    },
+    {
+      "from": "migration:0087_notice_workflow_pin",
+      "to": "migration:0086_notice_simplified",
+      "type": "migration_down"
+    },
+    {
+      "from": "migration:0088_court_order_file",
+      "to": "migration:0087_notice_workflow_pin",
+      "type": "migration_down"
+    },
+    {
+      "from": "migration:0089_notice_case_files",
+      "to": "migration:0088_court_order_file",
+      "type": "migration_down"
+    },
+    {
+      "from": "migration:0090_notice_hearings",
+      "to": "migration:0089_notice_case_files",
+      "type": "migration_down"
+    },
+    {
+      "from": "migration:0091_notice_triggers",
+      "to": "migration:0090_notice_hearings",
+      "type": "migration_down"
+    },
+    {
+      "from": "migration:0092_notice_dept_viewers",
+      "to": "migration:0091_notice_triggers",
+      "type": "migration_down"
     }
   ],
   "metadata": {
     "counts": {
       "celery_task": 5,
-      "domain_backend": 40,
+      "domain_backend": 39,
       "domain_frontend": 25,
-      "edges_total": 1184,
-      "endpoint": 372,
-      "endpoint_client_fn": 336,
-      "endpoint_client_group": 36,
-      "integration": 5,
-      "migration": 99,
-      "model": 104,
-      "page": 38,
-      "schema": 290,
-      "ts_interface": 323,
+      "edges_total": 1322,
+      "endpoint": 414,
+      "endpoint_client_fn": 404,
+      "endpoint_client_group": 38,
+      "integration": 6,
+      "migration": 108,
+      "model": 111,
+      "page": 53,
+      "schema": 397,
+      "ts_interface": 483,
       "ui_primitive": 29
     },
-    "generated_at": "2026-11-12T11:57:14Z",
-    "git_head": "34625c8e91237715eee3538751973100bdb58d3d",
+    "generated_at": "2026-12-10T07:08:34Z",
+    "git_head": "7c0cf89b424296ab9eac70083714184566496b9f",
     "warnings": [
-      "59 frontend client call(s) did not match any backend endpoint by method+path",
+      "93 frontend client call(s) did not match any backend endpoint by method+path",
+      "endpoints.ts: courtApi.orderBlob has no apiFetch/apiDownload call",
+      "endpoints.ts: noticesApi.documentBlob has no apiFetch/apiDownload call",
       "frontend Api group 'aiUsageApi' did not match any backend domain (add an entry to specs/_graph/domain-aliases.json to resolve)",
+      "frontend Api group 'courtApi' did not match any backend domain (add an entry to specs/_graph/domain-aliases.json to resolve)",
       "frontend Api group 'delegationsApi' did not match any backend domain (add an entry to specs/_graph/domain-aliases.json to resolve)",
       "frontend Api group 'externalShareApi' did not match any backend domain (add an entry to specs/_graph/domain-aliases.json to resolve)",
+      "frontend Api group 'noticeAdminApi' did not match any backend domain (add an entry to specs/_graph/domain-aliases.json to resolve)",
       "frontend Api group 'orgUnitsApi' did not match any backend domain (add an entry to specs/_graph/domain-aliases.json to resolve)",
       "frontend Api group 'promptsApi' did not match any backend domain (add an entry to specs/_graph/domain-aliases.json to resolve)",
       "frontend Api group 'screenAccessApi' did not match any backend domain (add an entry to specs/_graph/domain-aliases.json to resolve)",
@@ -6694,10 +7448,9 @@
       "no frontend Api group matched for backend domain 'analytics' (add an entry to specs/_graph/domain-aliases.json to resolve)",
       "no frontend Api group matched for backend domain 'contract_files' (add an entry to specs/_graph/domain-aliases.json to resolve)",
       "no frontend Api group matched for backend domain 'core' (add an entry to specs/_graph/domain-aliases.json to resolve)",
+      "no frontend Api group matched for backend domain 'docstudio' (add an entry to specs/_graph/domain-aliases.json to resolve)",
       "no frontend Api group matched for backend domain 'documents' (add an entry to specs/_graph/domain-aliases.json to resolve)",
-      "no frontend Api group matched for backend domain 'ideal' (add an entry to specs/_graph/domain-aliases.json to resolve)",
       "no frontend Api group matched for backend domain 'integrations' (add an entry to specs/_graph/domain-aliases.json to resolve)",
-      "no frontend Api group matched for backend domain 'matters' (add an entry to specs/_graph/domain-aliases.json to resolve)",
       "no frontend Api group matched for backend domain 'observability' (add an entry to specs/_graph/domain-aliases.json to resolve)",
       "no frontend Api group matched for backend domain 'organizations' (add an entry to specs/_graph/domain-aliases.json to resolve)",
       "no frontend Api group matched for backend domain 'prompt_library' (add an entry to specs/_graph/domain-aliases.json to resolve)",
@@ -6934,6 +7687,16 @@
     },
     {
       "files": [],
+      "id": "domain:backend:docstudio",
+      "name": "docstudio",
+      "owner_agents": [
+        "(none)"
+      ],
+      "path": "backend/app/docstudio",
+      "type": "domain_backend"
+    },
+    {
+      "files": [],
       "id": "domain:backend:documents",
       "name": "documents",
       "owner_agents": [
@@ -6972,16 +7735,6 @@
         "db-engineer"
       ],
       "path": "backend/app/grants",
-      "type": "domain_backend"
-    },
-    {
-      "files": [],
-      "id": "domain:backend:ideal",
-      "name": "ideal",
-      "owner_agents": [
-        "(none)"
-      ],
-      "path": "backend/app/ideal",
       "type": "domain_backend"
     },
     {
@@ -7026,16 +7779,6 @@
       "type": "domain_backend"
     },
     {
-      "files": [],
-      "id": "domain:backend:matters",
-      "name": "matters",
-      "owner_agents": [
-        "(none)"
-      ],
-      "path": "backend/app/matters",
-      "type": "domain_backend"
-    },
-    {
       "files": [
         "models.py",
         "routes.py",
@@ -7057,7 +7800,8 @@
         "models.py",
         "routes.py",
         "service.py",
-        "schemas.py"
+        "schemas.py",
+        "access.py"
       ],
       "id": "domain:backend:notices",
       "name": "notices",
@@ -9919,19 +10663,8 @@
       "method": "DELETE",
       "path": "/notices/{notice_id}",
       "permission": null,
-      "request_model": null,
+      "request_model": "NoticesService",
       "response_model": null,
-      "type": "endpoint"
-    },
-    {
-      "domain": "notices",
-      "file": "backend/app/notices/routes.py",
-      "id": "endpoint:notices:DELETE:/notices/{notice_id}/documents/{document_id}",
-      "method": "DELETE",
-      "path": "/notices/{notice_id}/documents/{document_id}",
-      "permission": null,
-      "request_model": null,
-      "response_model": "NoticeDetailResponse",
       "type": "endpoint"
     },
     {
@@ -9941,8 +10674,85 @@
       "method": "GET",
       "path": "/notices",
       "permission": null,
-      "request_model": "str | None",
-      "response_model": "list[NoticeResponse]",
+      "request_model": "Annotated[s.NoticeListParams, Query()]",
+      "response_model": "s.NoticeListResponse",
+      "type": "endpoint"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/routes.py",
+      "id": "endpoint:notices:GET:/notices/assignees",
+      "method": "GET",
+      "path": "/notices/assignees",
+      "permission": null,
+      "request_model": "NoticesService",
+      "response_model": "s.NoticeAssignees",
+      "type": "endpoint"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/routes.py",
+      "id": "endpoint:notices:GET:/notices/cases",
+      "method": "GET",
+      "path": "/notices/cases",
+      "permission": null,
+      "request_model": "Annotated[s.CaseListParams, Query()]",
+      "response_model": "s.CaseListResponse",
+      "type": "endpoint"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/routes.py",
+      "id": "endpoint:notices:GET:/notices/categories",
+      "method": "GET",
+      "path": "/notices/categories",
+      "permission": null,
+      "request_model": null,
+      "response_model": "list[s.NoticeCategory]",
+      "type": "endpoint"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/routes.py",
+      "id": "endpoint:notices:GET:/notices/departments",
+      "method": "GET",
+      "path": "/notices/departments",
+      "permission": null,
+      "request_model": null,
+      "response_model": "list[str]",
+      "type": "endpoint"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/routes.py",
+      "id": "endpoint:notices:GET:/notices/fix",
+      "method": "GET",
+      "path": "/notices/fix",
+      "permission": null,
+      "request_model": null,
+      "response_model": "s.FixList",
+      "type": "endpoint"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/routes.py",
+      "id": "endpoint:notices:GET:/notices/routing-rules",
+      "method": "GET",
+      "path": "/notices/routing-rules",
+      "permission": null,
+      "request_model": null,
+      "response_model": "list[s.NoticeRoutingRule]",
+      "type": "endpoint"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/routes.py",
+      "id": "endpoint:notices:GET:/notices/search-names",
+      "method": "GET",
+      "path": "/notices/search-names",
+      "permission": null,
+      "request_model": null,
+      "response_model": "list[s.SearchNamesEntity]",
       "type": "endpoint"
     },
     {
@@ -9952,8 +10762,30 @@
       "method": "GET",
       "path": "/notices/summary",
       "permission": null,
-      "request_model": null,
-      "response_model": "NoticeSummary",
+      "request_model": "NoticesService",
+      "response_model": "s.NoticeSummary",
+      "type": "endpoint"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/routes.py",
+      "id": "endpoint:notices:GET:/notices/week",
+      "method": "GET",
+      "path": "/notices/week",
+      "permission": null,
+      "request_model": "Annotated[s.WeekParams, Query()]",
+      "response_model": "s.NoticeWeek",
+      "type": "endpoint"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/routes.py",
+      "id": "endpoint:notices:GET:/notices/workflows",
+      "method": "GET",
+      "path": "/notices/workflows",
+      "permission": null,
+      "request_model": "Annotated[s.WorkflowListParams, Query()]",
+      "response_model": "s.WorkflowListResponse",
       "type": "endpoint"
     },
     {
@@ -9963,8 +10795,63 @@
       "method": "GET",
       "path": "/notices/{notice_id}",
       "permission": null,
+      "request_model": "NoticesService",
+      "response_model": "s.NoticeDetail",
+      "type": "endpoint"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/routes.py",
+      "id": "endpoint:notices:GET:/notices/{notice_id}/documents/{document_id}/content",
+      "method": "GET",
+      "path": "/notices/{notice_id}/documents/{document_id}/content",
+      "permission": null,
+      "request_model": "NoticesService",
+      "response_model": null,
+      "type": "endpoint"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/routes.py",
+      "id": "endpoint:notices:GET:/notices/{notice_id}/hearings",
+      "method": "GET",
+      "path": "/notices/{notice_id}/hearings",
+      "permission": null,
       "request_model": null,
-      "response_model": "NoticeDetailResponse",
+      "response_model": "s.HearingList",
+      "type": "endpoint"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/routes.py",
+      "id": "endpoint:notices:GET:/notices/{notice_id}/legal-requests",
+      "method": "GET",
+      "path": "/notices/{notice_id}/legal-requests",
+      "permission": null,
+      "request_model": null,
+      "response_model": "s.NoticeLegalRequests",
+      "type": "endpoint"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/routes.py",
+      "id": "endpoint:notices:PATCH:/notices/categories/{category_id}",
+      "method": "PATCH",
+      "path": "/notices/categories/{category_id}",
+      "permission": null,
+      "request_model": "s.NoticeCategoryPatch",
+      "response_model": "s.NoticeCategory",
+      "type": "endpoint"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/routes.py",
+      "id": "endpoint:notices:PATCH:/notices/routing-rules/{rule_id}",
+      "method": "PATCH",
+      "path": "/notices/routing-rules/{rule_id}",
+      "permission": null,
+      "request_model": "s.NoticeRoutingRulePatch",
+      "response_model": "s.NoticeRoutingRule",
       "type": "endpoint"
     },
     {
@@ -9974,41 +10861,217 @@
       "method": "PATCH",
       "path": "/notices/{notice_id}",
       "permission": null,
-      "request_model": "NoticeUpdate",
-      "response_model": "NoticeDetailResponse",
+      "request_model": "s.NoticePatch",
+      "response_model": "s.NoticeDetail",
       "type": "endpoint"
     },
     {
       "domain": "notices",
       "file": "backend/app/notices/routes.py",
-      "id": "endpoint:notices:POST:/notices",
-      "method": "POST",
-      "path": "/notices",
+      "id": "endpoint:notices:PATCH:/notices/{notice_id}/documents/{document_id}",
+      "method": "PATCH",
+      "path": "/notices/{notice_id}/documents/{document_id}",
       "permission": null,
-      "request_model": "NoticeCreate",
-      "response_model": "NoticeDetailResponse",
+      "request_model": "s.DocumentPatch",
+      "response_model": "s.NoticeDetail",
       "type": "endpoint"
     },
     {
       "domain": "notices",
       "file": "backend/app/notices/routes.py",
-      "id": "endpoint:notices:POST:/notices/extract",
+      "id": "endpoint:notices:POST:/notices/bulk",
       "method": "POST",
-      "path": "/notices/extract",
+      "path": "/notices/bulk",
+      "permission": null,
+      "request_model": "s.BulkRequest",
+      "response_model": "s.BulkResult",
+      "type": "endpoint"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/routes.py",
+      "id": "endpoint:notices:POST:/notices/categories",
+      "method": "POST",
+      "path": "/notices/categories",
+      "permission": null,
+      "request_model": "s.NoticeCategoryCreate",
+      "response_model": "s.NoticeCategory",
+      "type": "endpoint"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/routes.py",
+      "id": "endpoint:notices:POST:/notices/categories/reorder",
+      "method": "POST",
+      "path": "/notices/categories/reorder",
+      "permission": null,
+      "request_model": "s.ReorderRequest",
+      "response_model": "list[s.NoticeCategory]",
+      "type": "endpoint"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/routes.py",
+      "id": "endpoint:notices:POST:/notices/deadline-preview",
+      "method": "POST",
+      "path": "/notices/deadline-preview",
+      "permission": null,
+      "request_model": "s.DeadlinePreviewRequest",
+      "response_model": "s.DeadlinePreview",
+      "type": "endpoint"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/routes.py",
+      "id": "endpoint:notices:POST:/notices/outgoing",
+      "method": "POST",
+      "path": "/notices/outgoing",
+      "permission": null,
+      "request_model": "s.NoticeOutgoingCreate",
+      "response_model": "s.NoticeDetail",
+      "type": "endpoint"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/routes.py",
+      "id": "endpoint:notices:POST:/notices/routing-rules",
+      "method": "POST",
+      "path": "/notices/routing-rules",
+      "permission": null,
+      "request_model": "s.NoticeRoutingRuleCreate",
+      "response_model": "s.NoticeRoutingRule",
+      "type": "endpoint"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/routes.py",
+      "id": "endpoint:notices:POST:/notices/routing-rules/reorder",
+      "method": "POST",
+      "path": "/notices/routing-rules/reorder",
+      "permission": null,
+      "request_model": "s.ReorderRequest",
+      "response_model": "list[s.NoticeRoutingRule]",
+      "type": "endpoint"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/routes.py",
+      "id": "endpoint:notices:POST:/notices/search-names/entities",
+      "method": "POST",
+      "path": "/notices/search-names/entities",
+      "permission": null,
+      "request_model": "s.NameBody",
+      "response_model": "s.SearchNamesEntity",
+      "type": "endpoint"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/routes.py",
+      "id": "endpoint:notices:POST:/notices/search-names/resolve",
+      "method": "POST",
+      "path": "/notices/search-names/resolve",
+      "permission": null,
+      "request_model": "s.NameBody",
+      "response_model": "s.SearchNamesResolve",
+      "type": "endpoint"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/routes.py",
+      "id": "endpoint:notices:POST:/notices/search-names/{entity_id}/suggest",
+      "method": "POST",
+      "path": "/notices/search-names/{entity_id}/suggest",
       "permission": null,
       "request_model": null,
-      "response_model": "NoticeExtractionResponse",
+      "response_model": "s.AliasSuggestions",
       "type": "endpoint"
     },
     {
       "domain": "notices",
       "file": "backend/app/notices/routes.py",
-      "id": "endpoint:notices:POST:/notices/run-reminders",
+      "id": "endpoint:notices:POST:/notices/upload",
       "method": "POST",
-      "path": "/notices/run-reminders",
+      "path": "/notices/upload",
       "permission": null,
-      "request_model": null,
-      "response_model": null,
+      "request_model": "s.ReceivedVia",
+      "response_model": "s.NoticeDetail",
+      "type": "endpoint"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/routes.py",
+      "id": "endpoint:notices:POST:/notices/{notice_id}/acknowledge",
+      "method": "POST",
+      "path": "/notices/{notice_id}/acknowledge",
+      "permission": null,
+      "request_model": "NoticesService",
+      "response_model": "s.NoticeDetail",
+      "type": "endpoint"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/routes.py",
+      "id": "endpoint:notices:POST:/notices/{notice_id}/close",
+      "method": "POST",
+      "path": "/notices/{notice_id}/close",
+      "permission": null,
+      "request_model": "s.NoteRequest",
+      "response_model": "s.NoticeDetail",
+      "type": "endpoint"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/routes.py",
+      "id": "endpoint:notices:POST:/notices/{notice_id}/court-updates/review",
+      "method": "POST",
+      "path": "/notices/{notice_id}/court-updates/review",
+      "permission": null,
+      "request_model": "s.ReviewUpdatesRequest",
+      "response_model": "s.NoticeDetail",
+      "type": "endpoint"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/routes.py",
+      "id": "endpoint:notices:POST:/notices/{notice_id}/deadlines",
+      "method": "POST",
+      "path": "/notices/{notice_id}/deadlines",
+      "permission": null,
+      "request_model": "s.DeadlineCreate",
+      "response_model": "s.NoticeDetail",
+      "type": "endpoint"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/routes.py",
+      "id": "endpoint:notices:POST:/notices/{notice_id}/deadlines/{deadline_id}/cancel",
+      "method": "POST",
+      "path": "/notices/{notice_id}/deadlines/{deadline_id}/cancel",
+      "permission": null,
+      "request_model": "s.ReasonRequest",
+      "response_model": "s.NoticeDetail",
+      "type": "endpoint"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/routes.py",
+      "id": "endpoint:notices:POST:/notices/{notice_id}/deadlines/{deadline_id}/confirm",
+      "method": "POST",
+      "path": "/notices/{notice_id}/deadlines/{deadline_id}/confirm",
+      "permission": null,
+      "request_model": "NoticesService",
+      "response_model": "s.NoticeDetail",
+      "type": "endpoint"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/routes.py",
+      "id": "endpoint:notices:POST:/notices/{notice_id}/deadlines/{deadline_id}/replace",
+      "method": "POST",
+      "path": "/notices/{notice_id}/deadlines/{deadline_id}/replace",
+      "permission": null,
+      "request_model": "s.DeadlineReplace",
+      "response_model": "s.NoticeDetail",
       "type": "endpoint"
     },
     {
@@ -10018,19 +11081,30 @@
       "method": "POST",
       "path": "/notices/{notice_id}/documents",
       "permission": null,
-      "request_model": null,
-      "response_model": "NoticeDetailResponse",
+      "request_model": "NoticesService",
+      "response_model": "s.NoticeDetail",
       "type": "endpoint"
     },
     {
       "domain": "notices",
       "file": "backend/app/notices/routes.py",
-      "id": "endpoint:notices:POST:/notices/{notice_id}/draft-response",
+      "id": "endpoint:notices:POST:/notices/{notice_id}/draft-reply",
       "method": "POST",
-      "path": "/notices/{notice_id}/draft-response",
+      "path": "/notices/{notice_id}/draft-reply",
       "permission": null,
-      "request_model": null,
-      "response_model": "NoticeDraftResponse",
+      "request_model": "NoticesService",
+      "response_model": "s.NoticeDetail",
+      "type": "endpoint"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/routes.py",
+      "id": "endpoint:notices:POST:/notices/{notice_id}/duplicate/clear",
+      "method": "POST",
+      "path": "/notices/{notice_id}/duplicate/clear",
+      "permission": null,
+      "request_model": "NoticesService",
+      "response_model": "s.NoticeDetail",
       "type": "endpoint"
     },
     {
@@ -10040,30 +11114,162 @@
       "method": "POST",
       "path": "/notices/{notice_id}/escalate",
       "permission": null,
-      "request_model": "NoticeEscalate",
-      "response_model": "NoticeDetailResponse",
+      "request_model": "s.EscalateRequest",
+      "response_model": "s.NoticeDetail",
       "type": "endpoint"
     },
     {
       "domain": "notices",
       "file": "backend/app/notices/routes.py",
-      "id": "endpoint:notices:POST:/notices/{notice_id}/notes",
+      "id": "endpoint:notices:POST:/notices/{notice_id}/hearings",
       "method": "POST",
-      "path": "/notices/{notice_id}/notes",
+      "path": "/notices/{notice_id}/hearings",
       "permission": null,
-      "request_model": "NoticeNoteCreate",
-      "response_model": "NoticeDetailResponse",
+      "request_model": "s.HearingCreate",
+      "response_model": "s.HearingList",
       "type": "endpoint"
     },
     {
       "domain": "notices",
       "file": "backend/app/notices/routes.py",
-      "id": "endpoint:notices:POST:/notices/{notice_id}/status",
+      "id": "endpoint:notices:POST:/notices/{notice_id}/hearings/{hearing_id}/outcome",
       "method": "POST",
-      "path": "/notices/{notice_id}/status",
+      "path": "/notices/{notice_id}/hearings/{hearing_id}/outcome",
       "permission": null,
-      "request_model": "NoticeStatusUpdate",
-      "response_model": "NoticeDetailResponse",
+      "request_model": "s.OutcomeRequest",
+      "response_model": "s.HearingList",
+      "type": "endpoint"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/routes.py",
+      "id": "endpoint:notices:POST:/notices/{notice_id}/legal-hold",
+      "method": "POST",
+      "path": "/notices/{notice_id}/legal-hold",
+      "permission": null,
+      "request_model": "s.LegalHoldRequest",
+      "response_model": "s.NoticeDetail",
+      "type": "endpoint"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/routes.py",
+      "id": "endpoint:notices:POST:/notices/{notice_id}/legal-requests",
+      "method": "POST",
+      "path": "/notices/{notice_id}/legal-requests",
+      "permission": null,
+      "request_model": "s.LegalRequestCreate",
+      "response_model": "s.NoticeLegalRequest",
+      "type": "endpoint"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/routes.py",
+      "id": "endpoint:notices:POST:/notices/{notice_id}/mark-sent",
+      "method": "POST",
+      "path": "/notices/{notice_id}/mark-sent",
+      "permission": null,
+      "request_model": "s.MarkSentRequest",
+      "response_model": "s.NoticeDetail",
+      "type": "endpoint"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/routes.py",
+      "id": "endpoint:notices:POST:/notices/{notice_id}/move-to-intake",
+      "method": "POST",
+      "path": "/notices/{notice_id}/move-to-intake",
+      "permission": null,
+      "request_model": "s.NoteRequest",
+      "response_model": "s.NoticeDetail",
+      "type": "endpoint"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/routes.py",
+      "id": "endpoint:notices:POST:/notices/{notice_id}/not-ours",
+      "method": "POST",
+      "path": "/notices/{notice_id}/not-ours",
+      "permission": null,
+      "request_model": "s.ReasonRequest",
+      "response_model": "s.NoticeDetail",
+      "type": "endpoint"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/routes.py",
+      "id": "endpoint:notices:POST:/notices/{notice_id}/read-again",
+      "method": "POST",
+      "path": "/notices/{notice_id}/read-again",
+      "permission": null,
+      "request_model": "NoticesService",
+      "response_model": "s.NoticeDetail",
+      "type": "endpoint"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/routes.py",
+      "id": "endpoint:notices:POST:/notices/{notice_id}/reassign",
+      "method": "POST",
+      "path": "/notices/{notice_id}/reassign",
+      "permission": null,
+      "request_model": "s.ReassignRequest",
+      "response_model": "s.NoticeDetail",
+      "type": "endpoint"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/routes.py",
+      "id": "endpoint:notices:POST:/notices/{notice_id}/response",
+      "method": "POST",
+      "path": "/notices/{notice_id}/response",
+      "permission": null,
+      "request_model": "s.ResponseRecord",
+      "response_model": "s.NoticeDetail",
+      "type": "endpoint"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/routes.py",
+      "id": "endpoint:notices:POST:/notices/{notice_id}/review",
+      "method": "POST",
+      "path": "/notices/{notice_id}/review",
+      "permission": null,
+      "request_model": "s.NoticeReviewSubmit",
+      "response_model": "s.NoticeDetail",
+      "type": "endpoint"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/routes.py",
+      "id": "endpoint:notices:POST:/notices/{notice_id}/settlement-offer",
+      "method": "POST",
+      "path": "/notices/{notice_id}/settlement-offer",
+      "permission": null,
+      "request_model": "s.SettlementOfferRequest",
+      "response_model": "s.NoticeDetail",
+      "type": "endpoint"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/routes.py",
+      "id": "endpoint:notices:POST:/notices/{notice_id}/steps/{step_id}/complete",
+      "method": "POST",
+      "path": "/notices/{notice_id}/steps/{step_id}/complete",
+      "permission": null,
+      "request_model": "s.StepCompleteRequest",
+      "response_model": "s.NoticeDetail",
+      "type": "endpoint"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/routes.py",
+      "id": "endpoint:notices:PUT:/notices/search-names/{entity_id}",
+      "method": "PUT",
+      "path": "/notices/search-names/{entity_id}",
+      "permission": null,
+      "request_model": "s.SearchNamesSave",
+      "response_model": "s.SearchNamesSaved",
       "type": "endpoint"
     },
     {
@@ -12697,6 +13903,182 @@
     },
     {
       "download": false,
+      "group": "courtApi",
+      "http_method": "POST",
+      "id": "endpoint_client_fn:courtApi.confirmCase",
+      "method_name": "confirmCase",
+      "path_normalized": "/notices/discovery/{param}/confirm",
+      "path_template": "/notices/discovery/${candidateId}/confirm",
+      "response_type": "ConfirmResult",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "courtApi",
+      "http_method": "GET",
+      "id": "endpoint_client_fn:courtApi.discovery",
+      "method_name": "discovery",
+      "path_normalized": "/notices/discovery{param}",
+      "path_template": "/notices/discovery${qs(params as Record<string, unknown>)}",
+      "response_type": "DiscoveryResponse",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "courtApi",
+      "http_method": "GET",
+      "id": "endpoint_client_fn:courtApi.discoveryCase",
+      "method_name": "discoveryCase",
+      "path_normalized": "/notices/discovery/{param}",
+      "path_template": "/notices/discovery/${candidateId}",
+      "response_type": "IdentifiedCase",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "courtApi",
+      "http_method": "POST",
+      "id": "endpoint_client_fn:courtApi.enterFacts",
+      "method_name": "enterFacts",
+      "path_normalized": "/notices/{param}/court/facts",
+      "path_template": "/notices/${noticeId}/court/facts",
+      "response_type": "CourtPanel",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "courtApi",
+      "http_method": "POST",
+      "id": "endpoint_client_fn:courtApi.fetchOrderDocument",
+      "method_name": "fetchOrderDocument",
+      "path_normalized": "/notices/{param}/court/orders/{param}/document",
+      "path_template": "/notices/${noticeId}/court/orders/${orderId}/document",
+      "response_type": "CourtOrder",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "courtApi",
+      "http_method": "GET",
+      "id": "endpoint_client_fn:courtApi.history",
+      "method_name": "history",
+      "path_normalized": "/notices/{param}/court/history{param})}",
+      "path_template": "/notices/${noticeId}/court/history${qs({ page })}",
+      "response_type": "CourtHistory",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "courtApi",
+      "http_method": "GET",
+      "id": "endpoint_client_fn:courtApi.identificationSettings",
+      "method_name": "identificationSettings",
+      "path_normalized": "/notices/court/identification{param}",
+      "path_template": "/notices/court/identification${qs(preview as Record<string, unknown>)}",
+      "response_type": "IdentificationSettings",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "courtApi",
+      "http_method": "POST",
+      "id": "endpoint_client_fn:courtApi.leaveUnlinked",
+      "method_name": "leaveUnlinked",
+      "path_normalized": "/notices/{param}/court/leave-unlinked",
+      "path_template": "/notices/${noticeId}/court/leave-unlinked",
+      "response_type": "CourtPanel",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "courtApi",
+      "http_method": "POST",
+      "id": "endpoint_client_fn:courtApi.link",
+      "method_name": "link",
+      "path_normalized": "/notices/{param}/court/link",
+      "path_template": "/notices/${noticeId}/court/link",
+      "response_type": "CourtPanel",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "courtApi",
+      "http_method": "GET",
+      "id": "endpoint_client_fn:courtApi.panel",
+      "method_name": "panel",
+      "path_normalized": "/notices/{param}/court",
+      "path_template": "/notices/${noticeId}/court",
+      "response_type": "CourtPanel",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "courtApi",
+      "http_method": "POST",
+      "id": "endpoint_client_fn:courtApi.refresh",
+      "method_name": "refresh",
+      "path_normalized": "/notices/{param}/court/refresh",
+      "path_template": "/notices/${noticeId}/court/refresh",
+      "response_type": "CourtRefreshResponse",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "courtApi",
+      "http_method": "POST",
+      "id": "endpoint_client_fn:courtApi.rejectCase",
+      "method_name": "rejectCase",
+      "path_normalized": "/notices/discovery/{param}/reject",
+      "path_template": "/notices/discovery/${candidateId}/reject",
+      "response_type": "IdentifiedCase",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "courtApi",
+      "http_method": "GET",
+      "id": "endpoint_client_fn:courtApi.run",
+      "method_name": "run",
+      "path_normalized": "/notices/{param}/court/runs/{param}",
+      "path_template": "/notices/${noticeId}/court/runs/${runId}",
+      "response_type": "CourtRun",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "courtApi",
+      "http_method": "PATCH",
+      "id": "endpoint_client_fn:courtApi.saveIdentificationSettings",
+      "method_name": "saveIdentificationSettings",
+      "path_normalized": "/notices/court/identification",
+      "path_template": "/notices/court/identification",
+      "response_type": "IdentificationSettings",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "courtApi",
+      "http_method": "POST",
+      "id": "endpoint_client_fn:courtApi.search",
+      "method_name": "search",
+      "path_normalized": "/notices/{param}/court/search",
+      "path_template": "/notices/${noticeId}/court/search",
+      "response_type": "CourtCandidate[]",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "courtApi",
+      "http_method": "POST",
+      "id": "endpoint_client_fn:courtApi.unlink",
+      "method_name": "unlink",
+      "path_normalized": "/notices/{param}/court/unlink",
+      "path_template": "/notices/${noticeId}/court/unlink",
+      "response_type": "CourtPanel",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
       "group": "debugApi",
       "http_method": "GET",
       "id": "endpoint_client_fn:debugApi.configStatus",
@@ -13522,57 +14904,376 @@
     },
     {
       "download": false,
+      "group": "noticeAdminApi",
+      "http_method": "GET",
+      "id": "endpoint_client_fn:noticeAdminApi.courtOverview",
+      "method_name": "courtOverview",
+      "path_normalized": "/notices/court/admin",
+      "path_template": "/notices/court/admin",
+      "response_type": "CourtAdminOverview",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticeAdminApi",
+      "http_method": "POST",
+      "id": "endpoint_client_fn:noticeAdminApi.createCategory",
+      "method_name": "createCategory",
+      "path_normalized": "/notices/categories",
+      "path_template": "/notices/categories",
+      "response_type": "NoticeCategory",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticeAdminApi",
+      "http_method": "POST",
+      "id": "endpoint_client_fn:noticeAdminApi.createRule",
+      "method_name": "createRule",
+      "path_normalized": "/notices/routing-rules",
+      "path_template": "/notices/routing-rules",
+      "response_type": "NoticeRoutingRule",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticeAdminApi",
+      "http_method": "POST",
+      "id": "endpoint_client_fn:noticeAdminApi.providerCheck",
+      "method_name": "providerCheck",
+      "path_normalized": "/notices/court/provider-check",
+      "path_template": "/notices/court/provider-check",
+      "response_type": "CourtProviderStatus",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticeAdminApi",
+      "http_method": "POST",
+      "id": "endpoint_client_fn:noticeAdminApi.refreshStale",
+      "method_name": "refreshStale",
+      "path_normalized": "/notices/court/refresh-stale",
+      "path_template": "/notices/court/refresh-stale",
+      "response_type": "CourtRefreshStaleResult",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticeAdminApi",
+      "http_method": "POST",
+      "id": "endpoint_client_fn:noticeAdminApi.reorderCategories",
+      "method_name": "reorderCategories",
+      "path_normalized": "/notices/categories/reorder",
+      "path_template": "/notices/categories/reorder",
+      "response_type": "NoticeCategory[]",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticeAdminApi",
+      "http_method": "POST",
+      "id": "endpoint_client_fn:noticeAdminApi.reorderRules",
+      "method_name": "reorderRules",
+      "path_normalized": "/notices/routing-rules/reorder",
+      "path_template": "/notices/routing-rules/reorder",
+      "response_type": "NoticeRoutingRule[]",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticeAdminApi",
+      "http_method": "GET",
+      "id": "endpoint_client_fn:noticeAdminApi.rules",
+      "method_name": "rules",
+      "path_normalized": "/notices/routing-rules",
+      "path_template": "/notices/routing-rules",
+      "response_type": "NoticeRoutingRule[]",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticeAdminApi",
+      "http_method": "PATCH",
+      "id": "endpoint_client_fn:noticeAdminApi.updateCategory",
+      "method_name": "updateCategory",
+      "path_normalized": "/notices/categories/{param}",
+      "path_template": "/notices/categories/${id}",
+      "response_type": "NoticeCategory",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticeAdminApi",
+      "http_method": "PATCH",
+      "id": "endpoint_client_fn:noticeAdminApi.updateCourtSettings",
+      "method_name": "updateCourtSettings",
+      "path_normalized": "/notices/court/settings",
+      "path_template": "/notices/court/settings",
+      "response_type": "CourtAdminOverview",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticeAdminApi",
+      "http_method": "PATCH",
+      "id": "endpoint_client_fn:noticeAdminApi.updateRule",
+      "method_name": "updateRule",
+      "path_normalized": "/notices/routing-rules/{param}",
+      "path_template": "/notices/routing-rules/${id}",
+      "response_type": "NoticeRoutingRule",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
       "group": "noticesApi",
       "http_method": "POST",
-      "id": "endpoint_client_fn:noticesApi.addDocument",
-      "method_name": "addDocument",
+      "id": "endpoint_client_fn:noticesApi.acknowledge",
+      "method_name": "acknowledge",
+      "path_normalized": "/notices/{param}/acknowledge",
+      "path_template": "/notices/${id}/acknowledge",
+      "response_type": "NoticeDetail",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticesApi",
+      "http_method": "POST",
+      "id": "endpoint_client_fn:noticesApi.addDeadline",
+      "method_name": "addDeadline",
+      "path_normalized": "/notices/{param}/deadlines",
+      "path_template": "/notices/${id}/deadlines",
+      "response_type": "NoticeDetail",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticesApi",
+      "http_method": "POST",
+      "id": "endpoint_client_fn:noticesApi.addDeptViewer",
+      "method_name": "addDeptViewer",
+      "path_normalized": "/notices/admin/department-viewers",
+      "path_template": "/notices/admin/department-viewers",
+      "response_type": "DeptViewer",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticesApi",
+      "http_method": "POST",
+      "id": "endpoint_client_fn:noticesApi.addHearing",
+      "method_name": "addHearing",
+      "path_normalized": "/notices/{param}/hearings",
+      "path_template": "/notices/${id}/hearings",
+      "response_type": "HearingList",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticesApi",
+      "http_method": "POST",
+      "id": "endpoint_client_fn:noticesApi.askLegal",
+      "method_name": "askLegal",
+      "path_normalized": "/notices/{param}/legal-requests",
+      "path_template": "/notices/${id}/legal-requests",
+      "response_type": "NoticeLegalRequest",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticesApi",
+      "http_method": "GET",
+      "id": "endpoint_client_fn:noticesApi.assignees",
+      "method_name": "assignees",
+      "path_normalized": "/notices/assignees",
+      "path_template": "/notices/assignees",
+      "response_type": "NoticeAssignees",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticesApi",
+      "http_method": "POST",
+      "id": "endpoint_client_fn:noticesApi.attach",
+      "method_name": "attach",
       "path_normalized": "/notices/{param}/documents",
       "path_template": "/notices/${id}/documents",
-      "response_type": "Notice",
+      "response_type": "NoticeDetail",
       "type": "endpoint_client_fn"
     },
     {
       "download": false,
       "group": "noticesApi",
       "http_method": "POST",
-      "id": "endpoint_client_fn:noticesApi.addNote",
-      "method_name": "addNote",
-      "path_normalized": "/notices/{param}/notes",
-      "path_template": "/notices/${id}/notes",
-      "response_type": "Notice",
+      "id": "endpoint_client_fn:noticesApi.bulk",
+      "method_name": "bulk",
+      "path_normalized": "/notices/bulk",
+      "path_template": "/notices/bulk",
+      "response_type": "BulkResult",
       "type": "endpoint_client_fn"
     },
     {
       "download": false,
       "group": "noticesApi",
       "http_method": "POST",
-      "id": "endpoint_client_fn:noticesApi.create",
-      "method_name": "create",
-      "path_normalized": "/notices",
-      "path_template": "/notices",
-      "response_type": "Notice",
+      "id": "endpoint_client_fn:noticesApi.cancelDeadline",
+      "method_name": "cancelDeadline",
+      "path_normalized": "/notices/{param}/deadlines/{param}/cancel",
+      "path_template": "/notices/${id}/deadlines/${deadlineId}/cancel",
+      "response_type": "NoticeDetail",
       "type": "endpoint_client_fn"
     },
     {
       "download": false,
       "group": "noticesApi",
-      "http_method": "DELETE",
-      "id": "endpoint_client_fn:noticesApi.deleteDocument",
-      "method_name": "deleteDocument",
-      "path_normalized": "/notices/{param}/documents/{param}",
-      "path_template": "/notices/${id}/documents/${documentId}",
-      "response_type": "Notice",
+      "http_method": "GET",
+      "id": "endpoint_client_fn:noticesApi.cases",
+      "method_name": "cases",
+      "path_normalized": "/notices/cases{param}",
+      "path_template": "/notices/cases${qs(params as Record<string, unknown>)}",
+      "response_type": "CaseListResponse",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticesApi",
+      "http_method": "GET",
+      "id": "endpoint_client_fn:noticesApi.categories",
+      "method_name": "categories",
+      "path_normalized": "/notices/categories",
+      "path_template": "/notices/categories",
+      "response_type": "NoticeCategory[]",
       "type": "endpoint_client_fn"
     },
     {
       "download": false,
       "group": "noticesApi",
       "http_method": "POST",
-      "id": "endpoint_client_fn:noticesApi.draftResponse",
-      "method_name": "draftResponse",
-      "path_normalized": "/notices/{param}/draft-response",
-      "path_template": "/notices/${id}/draft-response",
-      "response_type": "Notice",
+      "id": "endpoint_client_fn:noticesApi.clearDuplicate",
+      "method_name": "clearDuplicate",
+      "path_normalized": "/notices/{param}/duplicate/clear",
+      "path_template": "/notices/${id}/duplicate/clear",
+      "response_type": "NoticeDetail",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticesApi",
+      "http_method": "POST",
+      "id": "endpoint_client_fn:noticesApi.close",
+      "method_name": "close",
+      "path_normalized": "/notices/{param}/close",
+      "path_template": "/notices/${id}/close",
+      "response_type": "NoticeDetail",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticesApi",
+      "http_method": "POST",
+      "id": "endpoint_client_fn:noticesApi.completeStep",
+      "method_name": "completeStep",
+      "path_normalized": "/notices/{param}/steps/{param}/complete",
+      "path_template": "/notices/${id}/steps/${stepId}/complete",
+      "response_type": "NoticeDetail",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticesApi",
+      "http_method": "POST",
+      "id": "endpoint_client_fn:noticesApi.confirmDeadline",
+      "method_name": "confirmDeadline",
+      "path_normalized": "/notices/{param}/deadlines/{param}/confirm",
+      "path_template": "/notices/${id}/deadlines/${deadlineId}/confirm",
+      "response_type": "NoticeDetail",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticesApi",
+      "http_method": "POST",
+      "id": "endpoint_client_fn:noticesApi.createOutgoing",
+      "method_name": "createOutgoing",
+      "path_normalized": "/notices/outgoing",
+      "path_template": "/notices/outgoing",
+      "response_type": "NoticeDetail",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticesApi",
+      "http_method": "GET",
+      "id": "endpoint_client_fn:noticesApi.department",
+      "method_name": "department",
+      "path_normalized": "/notices/department",
+      "path_template": "/notices/department",
+      "response_type": "NoticeDepartmentView",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticesApi",
+      "http_method": "GET",
+      "id": "endpoint_client_fn:noticesApi.departments",
+      "method_name": "departments",
+      "path_normalized": "/notices/departments",
+      "path_template": "/notices/departments",
+      "response_type": "string[]",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticesApi",
+      "http_method": "GET",
+      "id": "endpoint_client_fn:noticesApi.deptViewers",
+      "method_name": "deptViewers",
+      "path_normalized": "/notices/admin/department-viewers",
+      "path_template": "/notices/admin/department-viewers",
+      "response_type": "DeptViewer[]",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": true,
+      "group": "noticesApi",
+      "http_method": "GET",
+      "id": "endpoint_client_fn:noticesApi.downloadDocument",
+      "method_name": "downloadDocument",
+      "path_normalized": "/notices/{param}/documents/{param}/content?download=true",
+      "path_template": "/notices/${id}/documents/${docId}/content?download=true",
+      "response_type": null,
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": true,
+      "group": "noticesApi",
+      "http_method": "GET",
+      "id": "endpoint_client_fn:noticesApi.downloadQuarterlyXlsx",
+      "method_name": "downloadQuarterlyXlsx",
+      "path_normalized": "/notices/reports/quarterly{param})}",
+      "path_template": "/notices/reports/quarterly${qs({ quarter, format: \"xlsx\" })}",
+      "response_type": null,
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticesApi",
+      "http_method": "POST",
+      "id": "endpoint_client_fn:noticesApi.draftReply",
+      "method_name": "draftReply",
+      "path_normalized": "/notices/{param}/draft-reply",
+      "path_template": "/notices/${id}/draft-reply",
+      "response_type": "NoticeDetail",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticesApi",
+      "http_method": "GET",
+      "id": "endpoint_client_fn:noticesApi.entities",
+      "method_name": "entities",
+      "path_normalized": "/notices/entities",
+      "path_template": "/notices/entities",
+      "response_type": "NoticeEntitiesOverview",
       "type": "endpoint_client_fn"
     },
     {
@@ -13583,18 +15284,18 @@
       "method_name": "escalate",
       "path_normalized": "/notices/{param}/escalate",
       "path_template": "/notices/${id}/escalate",
-      "response_type": "Notice",
+      "response_type": "NoticeDetail",
       "type": "endpoint_client_fn"
     },
     {
       "download": false,
       "group": "noticesApi",
-      "http_method": "POST",
-      "id": "endpoint_client_fn:noticesApi.extract",
-      "method_name": "extract",
-      "path_normalized": "/notices/extract",
-      "path_template": "/notices/extract",
-      "response_type": "NoticeExtraction",
+      "http_method": "GET",
+      "id": "endpoint_client_fn:noticesApi.fix",
+      "method_name": "fix",
+      "path_normalized": "/notices/fix",
+      "path_template": "/notices/fix",
+      "response_type": "FixList",
       "type": "endpoint_client_fn"
     },
     {
@@ -13605,7 +15306,40 @@
       "method_name": "get",
       "path_normalized": "/notices/{param}",
       "path_template": "/notices/${id}",
-      "response_type": "Notice",
+      "response_type": "NoticeDetail",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticesApi",
+      "http_method": "GET",
+      "id": "endpoint_client_fn:noticesApi.hearings",
+      "method_name": "hearings",
+      "path_normalized": "/notices/{param}/hearings",
+      "path_template": "/notices/${id}/hearings",
+      "response_type": "HearingList",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticesApi",
+      "http_method": "POST",
+      "id": "endpoint_client_fn:noticesApi.legalHold",
+      "method_name": "legalHold",
+      "path_normalized": "/notices/{param}/legal-hold",
+      "path_template": "/notices/${id}/legal-hold",
+      "response_type": "NoticeDetail",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticesApi",
+      "http_method": "GET",
+      "id": "endpoint_client_fn:noticesApi.legalRequests",
+      "method_name": "legalRequests",
+      "path_normalized": "/notices/{param}/legal-requests",
+      "path_template": "/notices/${id}/legal-requests",
+      "response_type": "NoticeLegalRequests",
       "type": "endpoint_client_fn"
     },
     {
@@ -13615,8 +15349,118 @@
       "id": "endpoint_client_fn:noticesApi.list",
       "method_name": "list",
       "path_normalized": "/notices{param}",
-      "path_template": "/notices${qs(params)}",
-      "response_type": "Notice[]",
+      "path_template": "/notices${qs(params as Record<string, unknown>)}",
+      "response_type": "NoticeListResponse",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticesApi",
+      "http_method": "POST",
+      "id": "endpoint_client_fn:noticesApi.markSent",
+      "method_name": "markSent",
+      "path_normalized": "/notices/{param}/mark-sent",
+      "path_template": "/notices/${id}/mark-sent",
+      "response_type": "NoticeDetail",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticesApi",
+      "http_method": "POST",
+      "id": "endpoint_client_fn:noticesApi.moveToIntake",
+      "method_name": "moveToIntake",
+      "path_normalized": "/notices/{param}/move-to-intake",
+      "path_template": "/notices/${id}/move-to-intake",
+      "response_type": "NoticeDetail",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticesApi",
+      "http_method": "POST",
+      "id": "endpoint_client_fn:noticesApi.notOurs",
+      "method_name": "notOurs",
+      "path_normalized": "/notices/{param}/not-ours",
+      "path_template": "/notices/${id}/not-ours",
+      "response_type": "NoticeDetail",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticesApi",
+      "http_method": "GET",
+      "id": "endpoint_client_fn:noticesApi.portfolio",
+      "method_name": "portfolio",
+      "path_normalized": "/notices/portfolio{param})}",
+      "path_template": "/notices/portfolio${qs({ period })}",
+      "response_type": "Portfolio",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticesApi",
+      "http_method": "POST",
+      "id": "endpoint_client_fn:noticesApi.previewDeadline",
+      "method_name": "previewDeadline",
+      "path_normalized": "/notices/deadline-preview",
+      "path_template": "/notices/deadline-preview",
+      "response_type": "DeadlinePreview",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticesApi",
+      "http_method": "GET",
+      "id": "endpoint_client_fn:noticesApi.quarterlyReport",
+      "method_name": "quarterlyReport",
+      "path_normalized": "/notices/reports/quarterly{param})}",
+      "path_template": "/notices/reports/quarterly${qs({ quarter })}",
+      "response_type": "QuarterlyReport",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticesApi",
+      "http_method": "POST",
+      "id": "endpoint_client_fn:noticesApi.readAgain",
+      "method_name": "readAgain",
+      "path_normalized": "/notices/{param}/read-again",
+      "path_template": "/notices/${id}/read-again",
+      "response_type": "NoticeDetail",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticesApi",
+      "http_method": "POST",
+      "id": "endpoint_client_fn:noticesApi.reassign",
+      "method_name": "reassign",
+      "path_normalized": "/notices/{param}/reassign",
+      "path_template": "/notices/${id}/reassign",
+      "response_type": "NoticeDetail",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticesApi",
+      "http_method": "POST",
+      "id": "endpoint_client_fn:noticesApi.recordOutcome",
+      "method_name": "recordOutcome",
+      "path_normalized": "/notices/{param}/hearings/{param}/outcome",
+      "path_template": "/notices/${id}/hearings/${hid}/outcome",
+      "response_type": "HearingList",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticesApi",
+      "http_method": "POST",
+      "id": "endpoint_client_fn:noticesApi.recordResponse",
+      "method_name": "recordResponse",
+      "path_normalized": "/notices/{param}/response",
+      "path_template": "/notices/${id}/response",
+      "response_type": "NoticeDetail",
       "type": "endpoint_client_fn"
     },
     {
@@ -13633,23 +15477,100 @@
     {
       "download": false,
       "group": "noticesApi",
-      "http_method": "POST",
-      "id": "endpoint_client_fn:noticesApi.runReminders",
-      "method_name": "runReminders",
-      "path_normalized": "/notices/run-reminders",
-      "path_template": "/notices/run-reminders",
-      "response_type": "NoticeReminderRun",
+      "http_method": "DELETE",
+      "id": "endpoint_client_fn:noticesApi.removeDeptViewer",
+      "method_name": "removeDeptViewer",
+      "path_normalized": "/notices/admin/department-viewers/{param}",
+      "path_template": "/notices/admin/department-viewers/${id}",
+      "response_type": "void",
       "type": "endpoint_client_fn"
     },
     {
       "download": false,
       "group": "noticesApi",
       "http_method": "POST",
-      "id": "endpoint_client_fn:noticesApi.setStatus",
-      "method_name": "setStatus",
-      "path_normalized": "/notices/{param}/status",
-      "path_template": "/notices/${id}/status",
-      "response_type": "Notice",
+      "id": "endpoint_client_fn:noticesApi.replaceDeadline",
+      "method_name": "replaceDeadline",
+      "path_normalized": "/notices/{param}/deadlines/{param}/replace",
+      "path_template": "/notices/${id}/deadlines/${deadlineId}/replace",
+      "response_type": "NoticeDetail",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticesApi",
+      "http_method": "POST",
+      "id": "endpoint_client_fn:noticesApi.review",
+      "method_name": "review",
+      "path_normalized": "/notices/{param}/review",
+      "path_template": "/notices/${id}/review",
+      "response_type": "NoticeDetail",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticesApi",
+      "http_method": "POST",
+      "id": "endpoint_client_fn:noticesApi.reviewUpdates",
+      "method_name": "reviewUpdates",
+      "path_normalized": "/notices/{param}/court-updates/review",
+      "path_template": "/notices/${id}/court-updates/review",
+      "response_type": "NoticeDetail",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticesApi",
+      "http_method": "POST",
+      "id": "endpoint_client_fn:noticesApi.searchEntity",
+      "method_name": "searchEntity",
+      "path_normalized": "/notices/entities/{param}/search",
+      "path_template": "/notices/entities/${entityId}/search",
+      "response_type": "DiscoveryStart",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticesApi",
+      "http_method": "POST",
+      "id": "endpoint_client_fn:noticesApi.searchNames",
+      "method_name": "searchNames",
+      "path_normalized": "/notices/search-names",
+      "path_template": "/notices/search-names",
+      "response_type": "SearchNamesEntity[]",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticesApi",
+      "http_method": "PATCH",
+      "id": "endpoint_client_fn:noticesApi.setDocumentDate",
+      "method_name": "setDocumentDate",
+      "path_normalized": "/notices/{param}/documents/{param}",
+      "path_template": "/notices/${id}/documents/${docId}",
+      "response_type": "NoticeDetail",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticesApi",
+      "http_method": "POST",
+      "id": "endpoint_client_fn:noticesApi.setLegalHold",
+      "method_name": "setLegalHold",
+      "path_normalized": "/notices/{param}/legal-hold",
+      "path_template": "/notices/${id}/legal-hold",
+      "response_type": "NoticeDetail",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticesApi",
+      "http_method": "POST",
+      "id": "endpoint_client_fn:noticesApi.settlementOffer",
+      "method_name": "settlementOffer",
+      "path_normalized": "/notices/{param}/settlement-offer",
+      "path_template": "/notices/${id}/settlement-offer",
+      "response_type": "NoticeDetail",
       "type": "endpoint_client_fn"
     },
     {
@@ -13671,7 +15592,40 @@
       "method_name": "update",
       "path_normalized": "/notices/{param}",
       "path_template": "/notices/${id}",
-      "response_type": "Notice",
+      "response_type": "NoticeDetail",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticesApi",
+      "http_method": "POST",
+      "id": "endpoint_client_fn:noticesApi.upload",
+      "method_name": "upload",
+      "path_normalized": "/notices/upload",
+      "path_template": "/notices/upload",
+      "response_type": "NoticeDetail",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticesApi",
+      "http_method": "GET",
+      "id": "endpoint_client_fn:noticesApi.week",
+      "method_name": "week",
+      "path_normalized": "/notices/week{param}",
+      "path_template": "/notices/week${qs(p as Record<string, unknown>)}",
+      "response_type": "NoticeWeek",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "noticesApi",
+      "http_method": "GET",
+      "id": "endpoint_client_fn:noticesApi.workflows",
+      "method_name": "workflows",
+      "path_normalized": "/notices/workflows{param}",
+      "path_template": "/notices/workflows${qs(params as Record<string, unknown>)}",
+      "response_type": "WorkflowListResponse",
       "type": "endpoint_client_fn"
     },
     {
@@ -15323,6 +17277,13 @@
     },
     {
       "file": "frontend/src/lib/endpoints.ts",
+      "id": "endpoint_client_group:courtApi",
+      "method_count": 17,
+      "name": "courtApi",
+      "type": "endpoint_client_group"
+    },
+    {
+      "file": "frontend/src/lib/endpoints.ts",
       "id": "endpoint_client_group:debugApi",
       "method_count": 1,
       "name": "debugApi",
@@ -15372,8 +17333,15 @@
     },
     {
       "file": "frontend/src/lib/endpoints.ts",
+      "id": "endpoint_client_group:noticeAdminApi",
+      "method_count": 11,
+      "name": "noticeAdminApi",
+      "type": "endpoint_client_group"
+    },
+    {
+      "file": "frontend/src/lib/endpoints.ts",
       "id": "endpoint_client_group:noticesApi",
-      "method_count": 14,
+      "method_count": 56,
       "name": "noticesApi",
       "type": "endpoint_client_group"
     },
@@ -15526,6 +17494,15 @@
         "MOCK_DOCUSIGN"
       ],
       "name": "docusign",
+      "type": "integration"
+    },
+    {
+      "file": "backend/app/integrations/ecourts.py",
+      "id": "integration:ecourts",
+      "mock_flags": [
+        "MOCK_ECOURTS"
+      ],
+      "name": "ecourts",
       "type": "integration"
     },
     {
@@ -16451,6 +18428,87 @@
       "file": "backend/alembic/versions/0080_merge_drl_saket.py",
       "id": "migration:0080_merge_drl_saket",
       "revision": "0080_merge_drl_saket",
+      "type": "migration"
+    },
+    {
+      "down_revision": [
+        "0080_merge_drl_saket"
+      ],
+      "file": "backend/alembic/versions/0084_notice_court_sync.py",
+      "id": "migration:0084_notice_court_sync",
+      "revision": "0084_notice_court_sync",
+      "type": "migration"
+    },
+    {
+      "down_revision": [
+        "0084_notice_court_sync"
+      ],
+      "file": "backend/alembic/versions/0085_notice_assigned_perm.py",
+      "id": "migration:0085_notice_assigned_perm",
+      "revision": "0085_notice_assigned_perm",
+      "type": "migration"
+    },
+    {
+      "down_revision": [
+        "0085_notice_assigned_perm"
+      ],
+      "file": "backend/alembic/versions/0086_notice_simplified.py",
+      "id": "migration:0086_notice_simplified",
+      "revision": "0086_notice_simplified",
+      "type": "migration"
+    },
+    {
+      "down_revision": [
+        "0086_notice_simplified"
+      ],
+      "file": "backend/alembic/versions/0087_notice_workflow_pin.py",
+      "id": "migration:0087_notice_workflow_pin",
+      "revision": "0087_notice_workflow_pin",
+      "type": "migration"
+    },
+    {
+      "down_revision": [
+        "0087_notice_workflow_pin"
+      ],
+      "file": "backend/alembic/versions/0088_court_order_file.py",
+      "id": "migration:0088_court_order_file",
+      "revision": "0088_court_order_file",
+      "type": "migration"
+    },
+    {
+      "down_revision": [
+        "0088_court_order_file"
+      ],
+      "file": "backend/alembic/versions/0089_notice_case_files.py",
+      "id": "migration:0089_notice_case_files",
+      "revision": "0089_notice_case_files",
+      "type": "migration"
+    },
+    {
+      "down_revision": [
+        "0089_notice_case_files"
+      ],
+      "file": "backend/alembic/versions/0090_notice_hearings.py",
+      "id": "migration:0090_notice_hearings",
+      "revision": "0090_notice_hearings",
+      "type": "migration"
+    },
+    {
+      "down_revision": [
+        "0090_notice_hearings"
+      ],
+      "file": "backend/alembic/versions/0091_notice_triggers.py",
+      "id": "migration:0091_notice_triggers",
+      "revision": "0091_notice_triggers",
+      "type": "migration"
+    },
+    {
+      "down_revision": [
+        "0091_notice_triggers"
+      ],
+      "file": "backend/alembic/versions/0092_notice_dept_viewers.py",
+      "id": "migration:0092_notice_dept_viewers",
+      "revision": "0092_notice_dept_viewers",
       "type": "migration"
     },
     {
@@ -18062,6 +20120,10 @@
           "ref": "contract.id"
         },
         {
+          "column": "notice_id",
+          "ref": "notice.id"
+        },
+        {
           "column": "counterparty_id",
           "ref": "counterparty.id"
         },
@@ -18284,21 +20346,27 @@
     {
       "domain": "notices",
       "file": "backend/app/notices/models.py",
-      "fk_columns": [
-        {
-          "column": "contract_id",
-          "ref": "contract.id"
-        },
-        {
-          "column": "owner_user_id",
-          "ref": "user.id"
-        },
-        {
-          "column": "escalated_intake_request_id",
-          "ref": "intake_request.id"
-        }
-      ],
+      "fk_columns": [],
       "id": "model:notices:Notice",
+      "mixins": [
+        "ActorTrackedMixin",
+        "IdMixin",
+        "OrgScopedMixin",
+        "SoftDeleteMixin",
+        "TableNameMixin",
+        "TimestampMixin"
+      ],
+      "name": "Notice",
+      "org_scoped": true,
+      "soft_delete": true,
+      "table": "notice",
+      "type": "model"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/models.py",
+      "fk_columns": [],
+      "id": "model:notices:NoticeCategory",
       "mixins": [
         "ActorTrackedMixin",
         "IdMixin",
@@ -18306,21 +20374,69 @@
         "TableNameMixin",
         "TimestampMixin"
       ],
-      "name": "Notice",
+      "name": "NoticeCategory",
       "org_scoped": true,
       "soft_delete": false,
-      "table": "notice",
+      "table": "notice_category",
       "type": "model"
     },
     {
       "domain": "notices",
       "file": "backend/app/notices/models.py",
-      "fk_columns": [
-        {
-          "column": "notice_id",
-          "ref": "notice.id"
-        }
+      "fk_columns": [],
+      "id": "model:notices:NoticeCourtFact",
+      "mixins": [
+        "IdMixin",
+        "OrgScopedMixin",
+        "TableNameMixin",
+        "TimestampMixin"
       ],
+      "name": "NoticeCourtFact",
+      "org_scoped": true,
+      "soft_delete": false,
+      "table": "notice_court_fact",
+      "type": "model"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/models.py",
+      "fk_columns": [],
+      "id": "model:notices:NoticeDeadline",
+      "mixins": [
+        "ActorTrackedMixin",
+        "IdMixin",
+        "OrgScopedMixin",
+        "TableNameMixin",
+        "TimestampMixin"
+      ],
+      "name": "NoticeDeadline",
+      "org_scoped": true,
+      "soft_delete": false,
+      "table": "notice_deadline",
+      "type": "model"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/models.py",
+      "fk_columns": [],
+      "id": "model:notices:NoticeDepartmentViewer",
+      "mixins": [
+        "ActorTrackedMixin",
+        "IdMixin",
+        "OrgScopedMixin",
+        "TableNameMixin",
+        "TimestampMixin"
+      ],
+      "name": "NoticeDepartmentViewer",
+      "org_scoped": true,
+      "soft_delete": false,
+      "table": "notice_department_viewer",
+      "type": "model"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/models.py",
+      "fk_columns": [],
       "id": "model:notices:NoticeDocument",
       "mixins": [
         "ActorTrackedMixin",
@@ -18338,12 +20454,7 @@
     {
       "domain": "notices",
       "file": "backend/app/notices/models.py",
-      "fk_columns": [
-        {
-          "column": "notice_id",
-          "ref": "notice.id"
-        }
-      ],
+      "fk_columns": [],
       "id": "model:notices:NoticeEvent",
       "mixins": [
         "ActorTrackedMixin",
@@ -18356,6 +20467,60 @@
       "org_scoped": true,
       "soft_delete": false,
       "table": "notice_event",
+      "type": "model"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/models.py",
+      "fk_columns": [],
+      "id": "model:notices:NoticeHearing",
+      "mixins": [
+        "ActorTrackedMixin",
+        "IdMixin",
+        "OrgScopedMixin",
+        "TableNameMixin",
+        "TimestampMixin"
+      ],
+      "name": "NoticeHearing",
+      "org_scoped": true,
+      "soft_delete": false,
+      "table": "notice_hearing",
+      "type": "model"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/models.py",
+      "fk_columns": [],
+      "id": "model:notices:NoticeRoutingRule",
+      "mixins": [
+        "ActorTrackedMixin",
+        "IdMixin",
+        "OrgScopedMixin",
+        "TableNameMixin",
+        "TimestampMixin"
+      ],
+      "name": "NoticeRoutingRule",
+      "org_scoped": true,
+      "soft_delete": false,
+      "table": "notice_routing_rule",
+      "type": "model"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/models.py",
+      "fk_columns": [],
+      "id": "model:notices:NoticeRun",
+      "mixins": [
+        "ActorTrackedMixin",
+        "IdMixin",
+        "OrgScopedMixin",
+        "TableNameMixin",
+        "TimestampMixin"
+      ],
+      "name": "NoticeRun",
+      "org_scoped": true,
+      "soft_delete": false,
+      "table": "notice_run",
       "type": "model"
     },
     {
@@ -19166,6 +21331,10 @@
       "components": [
         "_admin-kit.tsx",
         "_atoms.tsx",
+        "_court-data.test.tsx",
+        "_court-data.tsx",
+        "_notice-routing.test.tsx",
+        "_notice-routing.tsx",
         "_parties-register.test.tsx",
         "_parties-register.tsx",
         "_roles-teams-forms.tsx",
@@ -19318,7 +21487,16 @@
       "type": "page"
     },
     {
-      "components": [],
+      "components": [
+        "_apple.tsx",
+        "_header.tsx",
+        "_outgoing-modal.tsx",
+        "_rail.test.tsx",
+        "_rail.tsx",
+        "_seg.tsx",
+        "_tone.tsx",
+        "_upload-modal.tsx"
+      ],
       "domain": "notices",
       "file": "frontend/src/app/(app)/notices/page.tsx",
       "id": "page:/notices",
@@ -19326,11 +21504,186 @@
       "type": "page"
     },
     {
+      "components": [
+        "_filters.tsx",
+        "_pager.tsx",
+        "_stats.tsx",
+        "_table.tsx"
+      ],
+      "domain": "notices",
+      "file": "frontend/src/app/(app)/notices/cases/page.tsx",
+      "id": "page:/notices/cases",
+      "route": "/notices/cases",
+      "type": "page"
+    },
+    {
       "components": [],
+      "domain": "notices",
+      "file": "frontend/src/app/(app)/notices/department/page.tsx",
+      "id": "page:/notices/department",
+      "route": "/notices/department",
+      "type": "page"
+    },
+    {
+      "components": [
+        "_other.tsx",
+        "_parts.tsx"
+      ],
+      "domain": "notices",
+      "file": "frontend/src/app/(app)/notices/desk/page.tsx",
+      "id": "page:/notices/desk",
+      "route": "/notices/desk",
+      "type": "page"
+    },
+    {
+      "components": [
+        "_discovery-table.tsx"
+      ],
+      "domain": "notices",
+      "file": "frontend/src/app/(app)/notices/discovery/page.tsx",
+      "id": "page:/notices/discovery",
+      "route": "/notices/discovery",
+      "type": "page"
+    },
+    {
+      "components": [
+        "_entity-detail.tsx",
+        "_entity-list.tsx"
+      ],
+      "domain": "notices",
+      "file": "frontend/src/app/(app)/notices/entities/page.tsx",
+      "id": "page:/notices/entities",
+      "route": "/notices/entities",
+      "type": "page"
+    },
+    {
+      "components": [],
+      "domain": "notices",
+      "file": "frontend/src/app/(app)/notices/fix/page.tsx",
+      "id": "page:/notices/fix",
+      "route": "/notices/fix",
+      "type": "page"
+    },
+    {
+      "components": [
+        "_charts.tsx"
+      ],
+      "domain": "notices",
+      "file": "frontend/src/app/(app)/notices/portfolio/page.tsx",
+      "id": "page:/notices/portfolio",
+      "route": "/notices/portfolio",
+      "type": "page"
+    },
+    {
+      "components": [],
+      "domain": "notices",
+      "file": "frontend/src/app/(app)/notices/portfolio/report/page.tsx",
+      "id": "page:/notices/portfolio/report",
+      "route": "/notices/portfolio/report",
+      "type": "page"
+    },
+    {
+      "components": [],
+      "domain": "notices",
+      "file": "frontend/src/app/(app)/notices/register/page.tsx",
+      "id": "page:/notices/register",
+      "route": "/notices/register",
+      "type": "page"
+    },
+    {
+      "components": [],
+      "domain": "notices",
+      "file": "frontend/src/app/(app)/notices/reports/page.tsx",
+      "id": "page:/notices/reports",
+      "route": "/notices/reports",
+      "type": "page"
+    },
+    {
+      "components": [
+        "_review-case.tsx"
+      ],
+      "domain": "notices",
+      "file": "frontend/src/app/(app)/notices/review/page.tsx",
+      "id": "page:/notices/review",
+      "route": "/notices/review",
+      "type": "page"
+    },
+    {
+      "components": [],
+      "domain": "notices",
+      "file": "frontend/src/app/(app)/notices/triage/page.tsx",
+      "id": "page:/notices/triage",
+      "route": "/notices/triage",
+      "type": "page"
+    },
+    {
+      "components": [],
+      "domain": "notices",
+      "file": "frontend/src/app/(app)/notices/workflows/page.tsx",
+      "id": "page:/notices/workflows",
+      "route": "/notices/workflows",
+      "type": "page"
+    },
+    {
+      "components": [
+        "_action-bar.test.tsx",
+        "_action-bar.tsx",
+        "_action-modals.tsx",
+        "_actions-card.test.tsx",
+        "_actions-card.tsx",
+        "_card.tsx",
+        "_case-basics.tsx",
+        "_case-file.test.tsx",
+        "_case-history.test.tsx",
+        "_case-history.tsx",
+        "_case-overview.test.tsx",
+        "_case-overview.tsx",
+        "_case-tracker.tsx",
+        "_court-panel.test.tsx",
+        "_court-panel.tsx",
+        "_deadlines-panel.tsx",
+        "_document-tab.tsx",
+        "_document-viewer.tsx",
+        "_header.test.tsx",
+        "_header.tsx",
+        "_hearings-card.tsx",
+        "_intake-bar.test.tsx",
+        "_intake-bar.tsx",
+        "_legal-requests-tab.test.tsx",
+        "_legal-requests-tab.tsx",
+        "_mini-card.tsx",
+        "_next-hearing.tsx",
+        "_order-documents.test.tsx",
+        "_order-documents.tsx",
+        "_ownership-panel.test.tsx",
+        "_ownership-panel.tsx",
+        "_papers-tab.tsx",
+        "_reading-panel.test.tsx",
+        "_reading-panel.tsx",
+        "_summary-tab.test.tsx",
+        "_summary-tab.tsx",
+        "_timeline.tsx"
+      ],
       "domain": "notices",
       "file": "frontend/src/app/(app)/notices/[id]/page.tsx",
       "id": "page:/notices/{id}",
       "route": "/notices/{id}",
+      "type": "page"
+    },
+    {
+      "components": [],
+      "domain": "notices",
+      "file": "frontend/src/app/(app)/notices/[id]/match/page.tsx",
+      "id": "page:/notices/{id}/match",
+      "route": "/notices/{id}/match",
+      "type": "page"
+    },
+    {
+      "components": [],
+      "domain": "notices",
+      "file": "frontend/src/app/(app)/notices/[id]/review/page.tsx",
+      "id": "page:/notices/{id}/review",
+      "route": "/notices/{id}/review",
       "type": "page"
     },
     {
@@ -19596,6 +21949,20 @@
     {
       "domain": "ai",
       "file": "backend/app/ai/schemas.py",
+      "id": "schema:ai:CaseCategoryOutput",
+      "name": "CaseCategoryOutput",
+      "type": "schema"
+    },
+    {
+      "domain": "ai",
+      "file": "backend/app/ai/schemas.py",
+      "id": "schema:ai:CaseIdentificationOutput",
+      "name": "CaseIdentificationOutput",
+      "type": "schema"
+    },
+    {
+      "domain": "ai",
+      "file": "backend/app/ai/schemas.py",
       "id": "schema:ai:CitationInput",
       "name": "CitationInput",
       "type": "schema"
@@ -19680,8 +22047,64 @@
     {
       "domain": "ai",
       "file": "backend/app/ai/schemas.py",
+      "id": "schema:ai:DeadlineWording",
+      "name": "DeadlineWording",
+      "type": "schema"
+    },
+    {
+      "domain": "ai",
+      "file": "backend/app/ai/schemas.py",
+      "id": "schema:ai:EntityAlias",
+      "name": "EntityAlias",
+      "type": "schema"
+    },
+    {
+      "domain": "ai",
+      "file": "backend/app/ai/schemas.py",
+      "id": "schema:ai:EntityAliasOutput",
+      "name": "EntityAliasOutput",
+      "type": "schema"
+    },
+    {
+      "domain": "ai",
+      "file": "backend/app/ai/schemas.py",
       "id": "schema:ai:InitialTerm",
       "name": "InitialTerm",
+      "type": "schema"
+    },
+    {
+      "domain": "ai",
+      "file": "backend/app/ai/schemas.py",
+      "id": "schema:ai:NoticeEmailVerdict",
+      "name": "NoticeEmailVerdict",
+      "type": "schema"
+    },
+    {
+      "domain": "ai",
+      "file": "backend/app/ai/schemas.py",
+      "id": "schema:ai:NoticeReadingDeadline",
+      "name": "NoticeReadingDeadline",
+      "type": "schema"
+    },
+    {
+      "domain": "ai",
+      "file": "backend/app/ai/schemas.py",
+      "id": "schema:ai:NoticeReadingDeadlineWording",
+      "name": "NoticeReadingDeadlineWording",
+      "type": "schema"
+    },
+    {
+      "domain": "ai",
+      "file": "backend/app/ai/schemas.py",
+      "id": "schema:ai:NoticeReadingOutput",
+      "name": "NoticeReadingOutput",
+      "type": "schema"
+    },
+    {
+      "domain": "ai",
+      "file": "backend/app/ai/schemas.py",
+      "id": "schema:ai:NoticeReadingSuggestion",
+      "name": "NoticeReadingSuggestion",
       "type": "schema"
     },
     {
@@ -19703,6 +22126,13 @@
       "file": "backend/app/ai/schemas.py",
       "id": "schema:ai:ObligationTiming",
       "name": "ObligationTiming",
+      "type": "schema"
+    },
+    {
+      "domain": "ai",
+      "file": "backend/app/ai/schemas.py",
+      "id": "schema:ai:OrderDeadlineOutput",
+      "name": "OrderDeadlineOutput",
       "type": "schema"
     },
     {
@@ -20926,78 +23356,554 @@
     {
       "domain": "notices",
       "file": "backend/app/notices/schemas.py",
-      "id": "schema:notices:NoticeCreate",
-      "name": "NoticeCreate",
+      "id": "schema:notices:ActionItem",
+      "name": "ActionItem",
       "type": "schema"
     },
     {
       "domain": "notices",
       "file": "backend/app/notices/schemas.py",
-      "id": "schema:notices:NoticeDeadlineFacts",
-      "name": "NoticeDeadlineFacts",
+      "id": "schema:notices:AiSuggestion",
+      "name": "AiSuggestion",
       "type": "schema"
     },
     {
       "domain": "notices",
       "file": "backend/app/notices/schemas.py",
-      "id": "schema:notices:NoticeDetailResponse",
-      "name": "NoticeDetailResponse",
+      "id": "schema:notices:AliasSuggestion",
+      "name": "AliasSuggestion",
       "type": "schema"
     },
     {
       "domain": "notices",
       "file": "backend/app/notices/schemas.py",
-      "id": "schema:notices:NoticeDocumentResponse",
-      "name": "NoticeDocumentResponse",
+      "id": "schema:notices:AliasSuggestions",
+      "name": "AliasSuggestions",
       "type": "schema"
     },
     {
       "domain": "notices",
       "file": "backend/app/notices/schemas.py",
-      "id": "schema:notices:NoticeDraftResponse",
-      "name": "NoticeDraftResponse",
+      "id": "schema:notices:BulkFailure",
+      "name": "BulkFailure",
       "type": "schema"
     },
     {
       "domain": "notices",
       "file": "backend/app/notices/schemas.py",
-      "id": "schema:notices:NoticeEscalate",
-      "name": "NoticeEscalate",
+      "id": "schema:notices:BulkRequest",
+      "name": "BulkRequest",
       "type": "schema"
     },
     {
       "domain": "notices",
       "file": "backend/app/notices/schemas.py",
-      "id": "schema:notices:NoticeEventResponse",
-      "name": "NoticeEventResponse",
+      "id": "schema:notices:BulkResult",
+      "name": "BulkResult",
       "type": "schema"
     },
     {
       "domain": "notices",
       "file": "backend/app/notices/schemas.py",
-      "id": "schema:notices:NoticeExtractionResponse",
-      "name": "NoticeExtractionResponse",
+      "id": "schema:notices:CaseConfirmation",
+      "name": "CaseConfirmation",
       "type": "schema"
     },
     {
       "domain": "notices",
       "file": "backend/app/notices/schemas.py",
-      "id": "schema:notices:NoticeNoteCreate",
-      "name": "NoticeNoteCreate",
+      "id": "schema:notices:CaseCounts",
+      "name": "CaseCounts",
       "type": "schema"
     },
     {
       "domain": "notices",
       "file": "backend/app/notices/schemas.py",
-      "id": "schema:notices:NoticeResponse",
-      "name": "NoticeResponse",
+      "id": "schema:notices:CaseIdentification",
+      "name": "CaseIdentification",
       "type": "schema"
     },
     {
       "domain": "notices",
       "file": "backend/app/notices/schemas.py",
-      "id": "schema:notices:NoticeStatusUpdate",
-      "name": "NoticeStatusUpdate",
+      "id": "schema:notices:CaseListParams",
+      "name": "CaseListParams",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:CaseListResponse",
+      "name": "CaseListResponse",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:CasePaper",
+      "name": "CasePaper",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:CaseRow",
+      "name": "CaseRow",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:CaseWorkflowSummary",
+      "name": "CaseWorkflowSummary",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:CountRow",
+      "name": "CountRow",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:CourtData",
+      "name": "CourtData",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:CourtParty",
+      "name": "CourtParty",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:CourtUpdate",
+      "name": "CourtUpdate",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:DeadlineCreate",
+      "name": "DeadlineCreate",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:DeadlineEntry",
+      "name": "DeadlineEntry",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:DeadlineFactsIn",
+      "name": "DeadlineFactsIn",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:DeadlinePreview",
+      "name": "DeadlinePreview",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:DeadlinePreviewRequest",
+      "name": "DeadlinePreviewRequest",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:DeadlineReplace",
+      "name": "DeadlineReplace",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:DiaryItem",
+      "name": "DiaryItem",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:DiscoveryNameResult",
+      "name": "DiscoveryNameResult",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:DiscoveryRun",
+      "name": "DiscoveryRun",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:DiscoveryStart",
+      "name": "DiscoveryStart",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:DocumentPatch",
+      "name": "DocumentPatch",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:EntitySearchStatus",
+      "name": "EntitySearchStatus",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:EscalateRequest",
+      "name": "EscalateRequest",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:FixList",
+      "name": "FixList",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:FixSection",
+      "name": "FixSection",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:Hearing",
+      "name": "Hearing",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:HearingCreate",
+      "name": "HearingCreate",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:HearingList",
+      "name": "HearingList",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:KeyDate",
+      "name": "KeyDate",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:LegalHoldRequest",
+      "name": "LegalHoldRequest",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:LegalRequestCreate",
+      "name": "LegalRequestCreate",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:MarkSentRequest",
+      "name": "MarkSentRequest",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:NameBody",
+      "name": "NameBody",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:NamedRef",
+      "name": "NamedRef",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:NoteRequest",
+      "name": "NoteRequest",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:NoticeAck",
+      "name": "NoticeAck",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:NoticeAssigneeUser",
+      "name": "NoticeAssigneeUser",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:NoticeAssignees",
+      "name": "NoticeAssignees",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:NoticeCategory",
+      "name": "NoticeCategory",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:NoticeCategoryCreate",
+      "name": "NoticeCategoryCreate",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:NoticeCategoryPatch",
+      "name": "NoticeCategoryPatch",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:NoticeCategoryRef",
+      "name": "NoticeCategoryRef",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:NoticeCheckResult",
+      "name": "NoticeCheckResult",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:NoticeCourtReference",
+      "name": "NoticeCourtReference",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:NoticeCourtSummary",
+      "name": "NoticeCourtSummary",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:NoticeDeadline",
+      "name": "NoticeDeadline",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:NoticeDeadlineSummary",
+      "name": "NoticeDeadlineSummary",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:NoticeDetail",
+      "name": "NoticeDetail",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:NoticeDocument",
+      "name": "NoticeDocument",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:NoticeEntitiesOverview",
+      "name": "NoticeEntitiesOverview",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:NoticeEntity",
+      "name": "NoticeEntity",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:NoticeEvent",
+      "name": "NoticeEvent",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:NoticeLegalRequest",
+      "name": "NoticeLegalRequest",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:NoticeLegalRequests",
+      "name": "NoticeLegalRequests",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:NoticeListParams",
+      "name": "NoticeListParams",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:NoticeListResponse",
+      "name": "NoticeListResponse",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:NoticeNextHearing",
+      "name": "NoticeNextHearing",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:NoticeOutgoingCreate",
+      "name": "NoticeOutgoingCreate",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:NoticePatch",
+      "name": "NoticePatch",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:NoticeReading",
+      "name": "NoticeReading",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:NoticeReadingDeadline",
+      "name": "NoticeReadingDeadline",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:NoticeRefLink",
+      "name": "NoticeRefLink",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:NoticeReview",
+      "name": "NoticeReview",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:NoticeReviewSubmit",
+      "name": "NoticeReviewSubmit",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:NoticeRouting",
+      "name": "NoticeRouting",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:NoticeRoutingRule",
+      "name": "NoticeRoutingRule",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:NoticeRoutingRuleCreate",
+      "name": "NoticeRoutingRuleCreate",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:NoticeRoutingRulePatch",
+      "name": "NoticeRoutingRulePatch",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:NoticeRow",
+      "name": "NoticeRow",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:NoticeRun",
+      "name": "NoticeRun",
       "type": "schema"
     },
     {
@@ -21010,8 +23916,204 @@
     {
       "domain": "notices",
       "file": "backend/app/notices/schemas.py",
-      "id": "schema:notices:NoticeUpdate",
-      "name": "NoticeUpdate",
+      "id": "schema:notices:NoticeSummaryTabs",
+      "name": "NoticeSummaryTabs",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:NoticeViewer",
+      "name": "NoticeViewer",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:NoticeWeek",
+      "name": "NoticeWeek",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:NoticeWorkflowNow",
+      "name": "NoticeWorkflowNow",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:NoticeWorkflowStep",
+      "name": "NoticeWorkflowStep",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:NoticeWorkflowView",
+      "name": "NoticeWorkflowView",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:OutcomeDue",
+      "name": "OutcomeDue",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:OutcomeRequest",
+      "name": "OutcomeRequest",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:PartyIn",
+      "name": "PartyIn",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:RaisedCounts",
+      "name": "RaisedCounts",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:ReasonRequest",
+      "name": "ReasonRequest",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:ReassignRequest",
+      "name": "ReassignRequest",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:ReorderRequest",
+      "name": "ReorderRequest",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:ResponseRecord",
+      "name": "ResponseRecord",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:ReviewUpdatesRequest",
+      "name": "ReviewUpdatesRequest",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:RunStep",
+      "name": "RunStep",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:SearchNamesEntity",
+      "name": "SearchNamesEntity",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:SearchNamesResolve",
+      "name": "SearchNamesResolve",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:SearchNamesSave",
+      "name": "SearchNamesSave",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:SearchNamesSaved",
+      "name": "SearchNamesSaved",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:SettlementOfferRequest",
+      "name": "SettlementOfferRequest",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:StepCompleteRequest",
+      "name": "StepCompleteRequest",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:WeekMetrics",
+      "name": "WeekMetrics",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:WeekParams",
+      "name": "WeekParams",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:WorkflowCounts",
+      "name": "WorkflowCounts",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:WorkflowListParams",
+      "name": "WorkflowListParams",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:WorkflowListResponse",
+      "name": "WorkflowListResponse",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:WorkflowRow",
+      "name": "WorkflowRow",
+      "type": "schema"
+    },
+    {
+      "domain": "notices",
+      "file": "backend/app/notices/schemas.py",
+      "id": "schema:notices:_Out",
+      "name": "_Out",
       "type": "schema"
     },
     {
@@ -21603,6 +24705,12 @@
     },
     {
       "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:ActionItem",
+      "name": "ActionItem",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
       "id": "ts_interface:ActionLevelCode",
       "name": "ActionLevelCode",
       "type": "ts_interface"
@@ -21621,6 +24729,18 @@
     },
     {
       "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:AiConfidence",
+      "name": "AiConfidence",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:AiSuggestion",
+      "name": "AiSuggestion",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
       "id": "ts_interface:AiUsageOperation",
       "name": "AiUsageOperation",
       "type": "ts_interface"
@@ -21635,6 +24755,24 @@
       "file": "frontend/src/lib/types.ts",
       "id": "ts_interface:AiUsageTraffic",
       "name": "AiUsageTraffic",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:AliasKind",
+      "name": "AliasKind",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:AliasSuggestion",
+      "name": "AliasSuggestion",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:AliasSuggestions",
+      "name": "AliasSuggestions",
       "type": "ts_interface"
     },
     {
@@ -21765,6 +24903,12 @@
     },
     {
       "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:AttachmentIn",
+      "name": "AttachmentIn",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
       "id": "ts_interface:AuthorityGrantResponse",
       "name": "AuthorityGrantResponse",
       "type": "ts_interface"
@@ -21815,6 +24959,60 @@
       "file": "frontend/src/lib/types.ts",
       "id": "ts_interface:BuildChatResponse",
       "name": "BuildChatResponse",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:BulkFailure",
+      "name": "BulkFailure",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:BulkRequest",
+      "name": "BulkRequest",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:BulkResult",
+      "name": "BulkResult",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:CandidateDecidedBy",
+      "name": "CandidateDecidedBy",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:CaseIdentification",
+      "name": "CaseIdentification",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:CaseIdentificationClass",
+      "name": "CaseIdentificationClass",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:CaseListParams",
+      "name": "CaseListParams",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:CaseListResponse",
+      "name": "CaseListResponse",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:CaseRow",
+      "name": "CaseRow",
       "type": "ts_interface"
     },
     {
@@ -21981,6 +25179,12 @@
     },
     {
       "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:ConfirmResult",
+      "name": "ConfirmResult",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
       "id": "ts_interface:ContractActivityResponse",
       "name": "ContractActivityResponse",
       "type": "ts_interface"
@@ -22095,6 +25299,12 @@
     },
     {
       "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:CountRow",
+      "name": "CountRow",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
       "id": "ts_interface:Counterparty",
       "name": "Counterparty",
       "type": "ts_interface"
@@ -22125,6 +25335,198 @@
     },
     {
       "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:CourtAdminOverview",
+      "name": "CourtAdminOverview",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:CourtCandidate",
+      "name": "CourtCandidate",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:CourtCase",
+      "name": "CourtCase",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:CourtChange",
+      "name": "CourtChange",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:CourtCheckFrequency",
+      "name": "CourtCheckFrequency",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:CourtData",
+      "name": "CourtData",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:CourtErrorCode",
+      "name": "CourtErrorCode",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:CourtFactsRequest",
+      "name": "CourtFactsRequest",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:CourtGate",
+      "name": "CourtGate",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:CourtHearing",
+      "name": "CourtHearing",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:CourtHistory",
+      "name": "CourtHistory",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:CourtLevel",
+      "name": "CourtLevel",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:CourtMatchMethod",
+      "name": "CourtMatchMethod",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:CourtMatchState",
+      "name": "CourtMatchState",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:CourtOrder",
+      "name": "CourtOrder",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:CourtPanel",
+      "name": "CourtPanel",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:CourtParty",
+      "name": "CourtParty",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:CourtPartyRole",
+      "name": "CourtPartyRole",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:CourtProviderStatus",
+      "name": "CourtProviderStatus",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:CourtRefreshResponse",
+      "name": "CourtRefreshResponse",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:CourtRefreshStaleResult",
+      "name": "CourtRefreshStaleResult",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:CourtRun",
+      "name": "CourtRun",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:CourtRunStatus",
+      "name": "CourtRunStatus",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:CourtRunTrigger",
+      "name": "CourtRunTrigger",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:CourtSearchRequest",
+      "name": "CourtSearchRequest",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:CourtSettingsPatch",
+      "name": "CourtSettingsPatch",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:CourtSpendPurpose",
+      "name": "CourtSpendPurpose",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:CourtStatus",
+      "name": "CourtStatus",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:CourtSyncState",
+      "name": "CourtSyncState",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:CourtUpdate",
+      "name": "CourtUpdate",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:CourtValue",
+      "name": "CourtValue",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:CourtValueLabel",
+      "name": "CourtValueLabel",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
       "id": "ts_interface:DateConflict",
       "name": "DateConflict",
       "type": "ts_interface"
@@ -22139,6 +25541,24 @@
       "file": "frontend/src/lib/types.ts",
       "id": "ts_interface:DeadlineAnchor",
       "name": "DeadlineAnchor",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:DeadlinePreview",
+      "name": "DeadlinePreview",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:DeadlinePreviewRequest",
+      "name": "DeadlinePreviewRequest",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:DecisionRequest",
+      "name": "DecisionRequest",
       "type": "ts_interface"
     },
     {
@@ -22161,6 +25581,54 @@
     },
     {
       "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:DeptViewer",
+      "name": "DeptViewer",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:DeptViewerCreate",
+      "name": "DeptViewerCreate",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:DiaryItem",
+      "name": "DiaryItem",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:DiscoveryNameResult",
+      "name": "DiscoveryNameResult",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:DiscoveryParams",
+      "name": "DiscoveryParams",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:DiscoveryResponse",
+      "name": "DiscoveryResponse",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:DiscoveryRun",
+      "name": "DiscoveryRun",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:DiscoveryStart",
+      "name": "DiscoveryStart",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
       "id": "ts_interface:DocumentExtractResult",
       "name": "DocumentExtractResult",
       "type": "ts_interface"
@@ -22169,6 +25637,12 @@
       "file": "frontend/src/lib/types.ts",
       "id": "ts_interface:DocumentExtractTemplate",
       "name": "DocumentExtractTemplate",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:DocumentPatch",
+      "name": "DocumentPatch",
       "type": "ts_interface"
     },
     {
@@ -22205,6 +25679,12 @@
       "file": "frontend/src/lib/types.ts",
       "id": "ts_interface:DraftingTemplateVersion",
       "name": "DraftingTemplateVersion",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:EvidenceSignal",
+      "name": "EvidenceSignal",
       "type": "ts_interface"
     },
     {
@@ -22281,6 +25761,18 @@
     },
     {
       "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:FixList",
+      "name": "FixList",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:FixSection",
+      "name": "FixSection",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
       "id": "ts_interface:FormRow",
       "name": "FormRow",
       "type": "ts_interface"
@@ -22299,6 +25791,30 @@
     },
     {
       "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:Hearing",
+      "name": "Hearing",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:HearingCreate",
+      "name": "HearingCreate",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:HearingList",
+      "name": "HearingList",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:HearingOutcome",
+      "name": "HearingOutcome",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
       "id": "ts_interface:ID",
       "name": "ID",
       "type": "ts_interface"
@@ -22313,6 +25829,36 @@
       "file": "frontend/src/lib/types.ts",
       "id": "ts_interface:ISODateTime",
       "name": "ISODateTime",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:IdentificationCounts",
+      "name": "IdentificationCounts",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:IdentificationEvidence",
+      "name": "IdentificationEvidence",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:IdentificationSettings",
+      "name": "IdentificationSettings",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:IdentificationSettingsPatch",
+      "name": "IdentificationSettingsPatch",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:IdentifiedCase",
+      "name": "IdentifiedCase",
       "type": "ts_interface"
     },
     {
@@ -22497,8 +26043,32 @@
     },
     {
       "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:KeyDate",
+      "name": "KeyDate",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:KeyDateKey",
+      "name": "KeyDateKey",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
       "id": "ts_interface:LegalEntity",
       "name": "LegalEntity",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:LegalNeed",
+      "name": "LegalNeed",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:LegalRequestCreate",
+      "name": "LegalRequestCreate",
       "type": "ts_interface"
     },
     {
@@ -22533,6 +26103,12 @@
     },
     {
       "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:MatrixRow",
+      "name": "MatrixRow",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
       "id": "ts_interface:MenuNode",
       "name": "MenuNode",
       "type": "ts_interface"
@@ -22557,14 +26133,98 @@
     },
     {
       "file": "frontend/src/lib/types.ts",
-      "id": "ts_interface:Notice",
-      "name": "Notice",
+      "id": "ts_interface:NamedRef",
+      "name": "NamedRef",
       "type": "ts_interface"
     },
     {
       "file": "frontend/src/lib/types.ts",
-      "id": "ts_interface:NoticeDeadlineBasis",
-      "name": "NoticeDeadlineBasis",
+      "id": "ts_interface:NoticeAck",
+      "name": "NoticeAck",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeAction",
+      "name": "NoticeAction",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeAssignees",
+      "name": "NoticeAssignees",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeCategory",
+      "name": "NoticeCategory",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeCategoryCreate",
+      "name": "NoticeCategoryCreate",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeCategoryPatch",
+      "name": "NoticeCategoryPatch",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeCategoryRef",
+      "name": "NoticeCategoryRef",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeCheckKey",
+      "name": "NoticeCheckKey",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeCheckResult",
+      "name": "NoticeCheckResult",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeClosureReason",
+      "name": "NoticeClosureReason",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeCourtFact",
+      "name": "NoticeCourtFact",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeCourtReference",
+      "name": "NoticeCourtReference",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeCourtSummary",
+      "name": "NoticeCourtSummary",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeDeadline",
+      "name": "NoticeDeadline",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeDeadlineEntry",
+      "name": "NoticeDeadlineEntry",
       "type": "ts_interface"
     },
     {
@@ -22575,8 +26235,38 @@
     },
     {
       "file": "frontend/src/lib/types.ts",
-      "id": "ts_interface:NoticeDeadlinePosture",
-      "name": "NoticeDeadlinePosture",
+      "id": "ts_interface:NoticeDeadlineKind",
+      "name": "NoticeDeadlineKind",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeDeadlineSourceKind",
+      "name": "NoticeDeadlineSourceKind",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeDeadlineState",
+      "name": "NoticeDeadlineState",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeDeadlineSummary",
+      "name": "NoticeDeadlineSummary",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeDepartmentView",
+      "name": "NoticeDepartmentView",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeDetail",
+      "name": "NoticeDetail",
       "type": "ts_interface"
     },
     {
@@ -22593,20 +26283,194 @@
     },
     {
       "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeEntitiesOverview",
+      "name": "NoticeEntitiesOverview",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeEntity",
+      "name": "NoticeEntity",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
       "id": "ts_interface:NoticeEvent",
       "name": "NoticeEvent",
       "type": "ts_interface"
     },
     {
       "file": "frontend/src/lib/types.ts",
-      "id": "ts_interface:NoticeExtraction",
-      "name": "NoticeExtraction",
+      "id": "ts_interface:NoticeLegalRequest",
+      "name": "NoticeLegalRequest",
       "type": "ts_interface"
     },
     {
       "file": "frontend/src/lib/types.ts",
-      "id": "ts_interface:NoticeReminderRun",
-      "name": "NoticeReminderRun",
+      "id": "ts_interface:NoticeLegalRequests",
+      "name": "NoticeLegalRequests",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeListParams",
+      "name": "NoticeListParams",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeListResponse",
+      "name": "NoticeListResponse",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeNextHearing",
+      "name": "NoticeNextHearing",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeNowAction",
+      "name": "NoticeNowAction",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeOutgoingCreate",
+      "name": "NoticeOutgoingCreate",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticePatch",
+      "name": "NoticePatch",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticePeriod",
+      "name": "NoticePeriod",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticePriority",
+      "name": "NoticePriority",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeRaisedBy",
+      "name": "NoticeRaisedBy",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeRaisedBySource",
+      "name": "NoticeRaisedBySource",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeReading",
+      "name": "NoticeReading",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeReceivedVia",
+      "name": "NoticeReceivedVia",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeRefLink",
+      "name": "NoticeRefLink",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeReminderStage",
+      "name": "NoticeReminderStage",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeReview",
+      "name": "NoticeReview",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeReviewState",
+      "name": "NoticeReviewState",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeReviewSubmit",
+      "name": "NoticeReviewSubmit",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeRisk",
+      "name": "NoticeRisk",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeRouting",
+      "name": "NoticeRouting",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeRoutingRule",
+      "name": "NoticeRoutingRule",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeRoutingRuleCreate",
+      "name": "NoticeRoutingRuleCreate",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeRoutingRulePatch",
+      "name": "NoticeRoutingRulePatch",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeRow",
+      "name": "NoticeRow",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeRun",
+      "name": "NoticeRun",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeScope",
+      "name": "NoticeScope",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeSort",
+      "name": "NoticeSort",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeSource",
+      "name": "NoticeSource",
       "type": "ts_interface"
     },
     {
@@ -22617,8 +26481,62 @@
     },
     {
       "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeStepKey",
+      "name": "NoticeStepKey",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeStepState",
+      "name": "NoticeStepState",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
       "id": "ts_interface:NoticeSummary",
       "name": "NoticeSummary",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeTab",
+      "name": "NoticeTab",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeTrigger",
+      "name": "NoticeTrigger",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeViewer",
+      "name": "NoticeViewer",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeWeek",
+      "name": "NoticeWeek",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeWorkflowNow",
+      "name": "NoticeWorkflowNow",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeWorkflowStep",
+      "name": "NoticeWorkflowStep",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:NoticeWorkflowView",
+      "name": "NoticeWorkflowView",
       "type": "ts_interface"
     },
     {
@@ -22673,6 +26591,18 @@
       "file": "frontend/src/lib/types.ts",
       "id": "ts_interface:OrganizationResponse",
       "name": "OrganizationResponse",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:OutcomeDue",
+      "name": "OutcomeDue",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:OutcomeRequest",
+      "name": "OutcomeRequest",
       "type": "ts_interface"
     },
     {
@@ -22749,6 +26679,12 @@
     },
     {
       "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:Portfolio",
+      "name": "Portfolio",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
       "id": "ts_interface:PortfolioDigestResponse",
       "name": "PortfolioDigestResponse",
       "type": "ts_interface"
@@ -22799,6 +26735,30 @@
       "file": "frontend/src/lib/types.ts",
       "id": "ts_interface:PromptVersion",
       "name": "PromptVersion",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:QuarterlyDecision",
+      "name": "QuarterlyDecision",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:QuarterlyReport",
+      "name": "QuarterlyReport",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:RaisedCounts",
+      "name": "RaisedCounts",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:ReassignRequest",
+      "name": "ReassignRequest",
       "type": "ts_interface"
     },
     {
@@ -22893,6 +26853,12 @@
     },
     {
       "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:ResponseRecord",
+      "name": "ResponseRecord",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
       "id": "ts_interface:ReviewChecklistItem",
       "name": "ReviewChecklistItem",
       "type": "ts_interface"
@@ -22913,6 +26879,12 @@
       "file": "frontend/src/lib/types.ts",
       "id": "ts_interface:ReviewStatusResponse",
       "name": "ReviewStatusResponse",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:ReviewUpdatesRequest",
+      "name": "ReviewUpdatesRequest",
       "type": "ts_interface"
     },
     {
@@ -22965,6 +26937,18 @@
     },
     {
       "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:RulingResult",
+      "name": "RulingResult",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:RunStep",
+      "name": "RunStep",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
       "id": "ts_interface:ScreenAccessEntry",
       "name": "ScreenAccessEntry",
       "type": "ts_interface"
@@ -22995,6 +26979,18 @@
     },
     {
       "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:SearchNamesEntity",
+      "name": "SearchNamesEntity",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:SearchNamesSaved",
+      "name": "SearchNamesSaved",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
       "id": "ts_interface:SearchRunUpdatePayload",
       "name": "SearchRunUpdatePayload",
       "type": "ts_interface"
@@ -23015,6 +27011,12 @@
       "file": "frontend/src/lib/types.ts",
       "id": "ts_interface:SearchSummary",
       "name": "SearchSummary",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:SettlementOfferRequest",
+      "name": "SettlementOfferRequest",
       "type": "ts_interface"
     },
     {
@@ -23051,6 +27053,18 @@
       "file": "frontend/src/lib/types.ts",
       "id": "ts_interface:SourceStatus",
       "name": "SourceStatus",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:StepCompleteRequest",
+      "name": "StepCompleteRequest",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:StepCompleteRequest",
+      "name": "StepCompleteRequest",
       "type": "ts_interface"
     },
     {
@@ -23247,6 +27261,18 @@
     },
     {
       "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:ThresholdPair",
+      "name": "ThresholdPair",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:ThresholdValidation",
+      "name": "ThresholdValidation",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
       "id": "ts_interface:TmSearchResult",
       "name": "TmSearchResult",
       "type": "ts_interface"
@@ -23409,6 +27435,12 @@
     },
     {
       "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:TrendRow",
+      "name": "TrendRow",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
       "id": "ts_interface:TypeNeededItem",
       "name": "TypeNeededItem",
       "type": "ts_interface"
@@ -23475,6 +27507,18 @@
     },
     {
       "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:WeekMetrics",
+      "name": "WeekMetrics",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:WeekParams",
+      "name": "WeekParams",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
       "id": "ts_interface:Workflow",
       "name": "Workflow",
       "type": "ts_interface"
@@ -23483,6 +27527,24 @@
       "file": "frontend/src/lib/types.ts",
       "id": "ts_interface:WorkflowCondition",
       "name": "WorkflowCondition",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:WorkflowListParams",
+      "name": "WorkflowListParams",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:WorkflowListResponse",
+      "name": "WorkflowListResponse",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:WorkflowRow",
+      "name": "WorkflowRow",
       "type": "ts_interface"
     },
     {

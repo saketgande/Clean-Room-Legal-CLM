@@ -290,7 +290,9 @@ class ClaudeClient:
         model: str | None = None,
     ) -> ClaudeProviderResponse:
         if settings.mock_claude:
-            return self._mock_structured_response(tool_name=tool_name, model=model or settings.claude_model)
+            return self._mock_structured_response(
+                tool_name=tool_name, model=model or settings.claude_model, user_prompt=user_prompt
+            )
 
         started = time.perf_counter()
         response_json, request_id = await self._post_messages(
@@ -339,7 +341,9 @@ class ClaudeClient:
         the trademarks module's ip_india_journal document-extraction template
         to read a rendered PDF page directly, the way a human would."""
         if settings.mock_claude:
-            return self._mock_structured_response(tool_name=tool_name, model=model or settings.claude_model)
+            return self._mock_structured_response(
+                tool_name=tool_name, model=model or settings.claude_model, user_prompt=user_prompt
+            )
 
         started = time.perf_counter()
         image_b64 = base64.b64encode(image_bytes).decode("ascii")
@@ -786,8 +790,10 @@ class ClaudeClient:
             model=raw_response.get("model") or model,
         )
 
-    def _mock_structured_response(self, *, tool_name: str, model: str) -> ClaudeProviderResponse:
-        payload_by_tool = structured_payload_by_tool()
+    def _mock_structured_response(
+        self, *, tool_name: str, model: str, user_prompt: str = ""
+    ) -> ClaudeProviderResponse:
+        payload_by_tool = structured_payload_by_tool(user_prompt)
         content = [
             {
                 "type": "tool_use",

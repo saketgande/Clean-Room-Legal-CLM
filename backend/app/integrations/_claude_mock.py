@@ -6,15 +6,45 @@ the keyword-matching test fixtures can be unit-tested independently.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 
-def structured_payload_by_tool() -> dict[str, dict[str, Any]]:
+def _empty_notice_reading() -> dict[str, Any]:
+    """Every suggestion null at low confidence; no deadline stated."""
+    from app.ai.schemas import NoticeReadingOutput
+
+    out = NoticeReadingOutput().model_dump(mode="json")
+    out["deadline"]["facts"] = {"stated": False}
+    return out
+
+
+def _mock_department(user_prompt: str) -> str | None:
+    """The first option of the prompt's "Departments:" line, so mock mode exercises the department path."""
+    m = re.search(r"^Departments: *([^;\n]+)", user_prompt, re.MULTILINE)
+    return m.group(1).strip() if m else None
+
+
+def structured_payload_by_tool(user_prompt: str = "") -> dict[str, dict[str, Any]]:
     """Canned tool_use payloads returned when ``settings.mock_claude`` is on.
 
     Add new tools here when new structured skills are introduced.
     """
     return {
+        "read_legal_notice": _empty_notice_reading(),
+        "read_order_deadlines": {"deadlines": [], "confidence": "low"},
+        "suggest_entity_aliases": {"aliases": [
+            {"name": "Mock Short Name", "note": "Short form", "kind": "short_form"},
+            {"name": "Mock Co", "note": None, "kind": "spelling"},
+        ]},
+        "explain_case_identification": {
+            "leaning": "unsure", "explanation": "Mock mode: no explanation.",
+        },
+        "pick_case_category": {"category_key": None, "reason": "Mock mode",
+                               "department": _mock_department(user_prompt)},
+        "classify_notice_email": {
+            "is_legal_notice": False, "confidence": "low", "reason": "Mock mode",
+        },
         "return_contract_metadata_extraction": {
             "title": None,
             "contract_type": None,

@@ -1,23 +1,20 @@
-"""A notice's response deadline: the AI copies the wording, code counts the date
-and shows the sum, a person confirms.
+"""A notice's deadlines: the AI copies the wording, code counts the date and shows
+the sum, a person confirms (spec 018, AC-023..AC-027).
 
-The pure half (compute_due, posture) is pinned table-style. The service half
-runs against the dev Postgres inside one transaction that is never committed
-(commit is swapped for flush, the ref sequence is stubbed), so nothing is left
-behind.
+The pure half (count_deadline, reminder_stage_for) is pinned table-style. The row
+half runs on the test database inside one transaction that is rolled back (commit is
+swapped for flush), so nothing is left behind.
 """
 
-import subprocess
 import sys
+import types
 from datetime import date, timedelta
 
 import pytest
-from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
-from app.notices.models import Notice
-from app.notices.schemas import NoticeCreate, NoticeDeadlineFacts, NoticeUpdate
-from app.notices.service import NoticesService, compute_due, deadline_posture
+from app.notices import deadlines as dl
+from app.notices.deadlines import count_deadline
 
 RECEIPT_15 = {
     "stated": True, "explicit_date": None, "period_count": 15, "period_unit": "days",
@@ -35,7 +32,7 @@ def _facts(**over) -> dict:
 def test_receipt_period_counts_from_the_received_date_not_the_notice_date():
     """'within 15 days of receipt' used to be resolved against the notice's own
     date, which gives a deadline days earlier (or later) than the law's."""
-    out = compute_due(_facts(), notice_date=date(2026, 9, 30), received_at=date(2026, 10, 6))
+    out = count_deadline(_facts(), {'notice_date': date(2026, 9, 30), 'receipt': date(2026, 10, 6)})
     assert out["due"] == date(2026, 10, 21)
     assert out["formula"] == "due Wed 21 Oct 2026 = received Tue 6 Oct 2026 + 15 days"
     assert out["needs_person"] is False
@@ -44,15 +41,15 @@ def test_receipt_period_counts_from_the_received_date_not_the_notice_date():
 def test_notice_date_period_counts_from_the_notice_date():
     """'within 15 days hereof' runs from the notice's date; the received date is
     irrelevant and must not leak in."""
-    out = compute_due(_facts(runs_from="notice_date"), notice_date=date(2026, 10, 1), received_at=date(2026, 10, 6))
+    out = count_deadline(_facts(runs_from="notice_date"), {'notice_date': date(2026, 10, 1), 'receipt': date(2026, 10, 6)})
     assert out["due"] == date(2026, 10, 16)
     assert "notice dated Thu 1 Oct 2026 + 15 days" in out["formula"]
 
 
 def test_an_explicit_date_is_taken_as_written():
     """A date the notice writes out, with no period, is the deadline as written."""
-    out = compute_due(_facts(explicit_date="2026-11-02", period_count=None, period_unit=None),
-                      notice_date=None, received_at=None)
+    out = count_deadline(_facts(explicit_date="2026-11-02", period_count=None, period_unit=None),
+                      {'notice_date': None, 'receipt': None})
     assert out["due"] == date(2026, 11, 2)
     assert out["formula"] == "due Mon 2 Nov 2026 = stated in notice"
 
@@ -60,7 +57,7 @@ def test_an_explicit_date_is_taken_as_written():
 def test_a_period_beside_an_explicit_date_is_what_gets_counted():
     """With both, the date used to win — and it is the one the model could have
     worked out itself. Code counts the period and shows the sum instead."""
-    out = compute_due(_facts(explicit_date="2026-11-02"), notice_date=None, received_at=date(2026, 10, 6))
+    out = count_deadline(_facts(explicit_date="2026-11-02"), {'notice_date': None, 'receipt': date(2026, 10, 6)})
     assert out["due"] == date(2026, 10, 21)
     assert "+ 15 days" in out["formula"]
 
@@ -68,16 +65,15 @@ def test_a_period_beside_an_explicit_date_is_what_gets_counted():
 def test_a_period_not_in_the_quote_needs_a_person():
     """A number the model brought in from a statute (the quote says 'within the
     statutory period') must not be counted into a deadline the notice never gave."""
-    out = compute_due(_facts(quote="reply within the statutory period"), notice_date=None,
-                      received_at=date(2026, 10, 6))
+    out = count_deadline(_facts(quote="reply within the statutory period"), {'receipt': date(2026, 10, 6)})
     assert out["due"] is None and out["needs_person"] is True
     assert "not in the quoted sentence" in out["reason"]
 
 
 def test_clear_days_count_one_day_earlier_and_say_so():
     """'15 clear days' was counted as plain days, a day later than the safe date."""
-    out = compute_due(_facts(clear_days=True, quote="reply within 15 clear days of receipt"),
-                      notice_date=None, received_at=date(2026, 10, 6))
+    out = count_deadline(_facts(clear_days=True, quote="reply within 15 clear days of receipt"),
+                      {'receipt': date(2026, 10, 6)})
     assert out["due"] == date(2026, 10, 20)
     assert out["formula"].endswith("+ 15 clear days")
 
@@ -85,7 +81,7 @@ def test_clear_days_count_one_day_earlier_and_say_so():
 def test_a_weekend_deadline_keeps_its_date():
     """No s.10 roll-forward: a Saturday deadline stays Saturday (the formula shows
     the weekday) because moving it only ever makes the date later."""
-    out = compute_due(_facts(period_count=2, quote="reply within 2 days"), notice_date=None, received_at=date(2026, 10, 1))
+    out = count_deadline(_facts(period_count=2, quote="reply within 2 days"), {'notice_date': None, 'receipt': date(2026, 10, 1)})
     assert out["due"] == date(2026, 10, 3)
     assert out["formula"].startswith("due Sat 3 Oct 2026")
 
@@ -93,8 +89,8 @@ def test_a_weekend_deadline_keeps_its_date():
 def test_business_days_skip_weekends_and_ask_about_holidays():
     """Business days are counted Mon-Fri with no holiday calendar, so the formula
     must tell a person to check holidays."""
-    out = compute_due(_facts(period_count=3, period_unit="business_days", quote="within three business days"),
-                      notice_date=None, received_at=date(2026, 10, 2))
+    out = count_deadline(_facts(period_count=3, period_unit="business_days", quote="within three business days"),
+                      {'notice_date': None, 'receipt': date(2026, 10, 2)})
     assert out["due"] == date(2026, 10, 7)
     assert out["formula"].endswith("(public holidays not counted - please confirm)")
 
@@ -112,7 +108,7 @@ def test_business_days_skip_weekends_and_ask_about_holidays():
 def test_what_code_cannot_count_gets_no_date_and_needs_a_person(facts, received, reason_part):
     """A statutory period, an anchor code doesn't track, or a missing anchor date
     must produce NO date — a guessed legal deadline is worse than none."""
-    out = compute_due(facts, notice_date=date(2026, 10, 1), received_at=received)
+    out = count_deadline(facts, {'notice_date': date(2026, 10, 1), 'receipt': received})
     assert out["due"] is None and out["formula"] is None
     assert out["needs_person"] is True
     assert reason_part in out["reason"]
@@ -121,213 +117,165 @@ def test_what_code_cannot_count_gets_no_date_and_needs_a_person(facts, received,
 def test_no_reading_at_all_is_not_a_needs_person():
     """The mock/heuristic path returns no deadline reading; that must not flag
     every notice as needing a person."""
-    assert compute_due(None, notice_date=None, received_at=None)["needs_person"] is False
+    assert count_deadline(None, {'notice_date': None, 'receipt': None})["needs_person"] is False
+
+def test_service_anchor_and_order_date_anchor_are_counted():
+    """Court orders run 'from service' or 'from the order date'; both anchors exist."""
+    out = count_deadline(_facts(runs_from="service"), {"service": date(2026, 10, 1)})
+    assert out["due"] == date(2026, 10, 16) and out["anchor_kind"] == "service"
+    out = count_deadline(_facts(runs_from="order_date"), {"order_date": date(2026, 10, 1)})
+    assert out["due"] == date(2026, 10, 16) and "order dated" in out["formula"]
+    assert count_deadline(_facts(runs_from="service"), {})["needs_person"] is True
 
 
-# --- posture -----------------------------------------------------------------
-
-def test_needs_date_posture_is_distinct_from_no_deadline():
-    """A notice whose deadline couldn't be counted used to read 'No deadline' on
-    the register — the most dangerous label it could have."""
-    basis = {"needs_person": True, "reason": "statutory"}
-    assert deadline_posture(Notice(status="open", deadline_basis=basis))[0] == "needs_date"
-    assert deadline_posture(Notice(status="open", deadline_basis=None))[0] == "none"
-    assert deadline_posture(Notice(status="closed", deadline_basis=basis))[0] == "none"
-
-
-def test_patch_payload_tells_a_sent_null_from_an_omitted_field():
-    """PATCH could never clear a date because null and 'not sent' looked alike."""
-    assert "response_due_date" in NoticeUpdate(response_due_date=None).model_fields_set
-    assert "response_due_date" not in NoticeUpdate(subject="x").model_fields_set
-
-
-# --- service (one uncommitted transaction) -----------------------------------
+# --- rows (one rolled-back transaction) -------------------------------------
 
 @pytest.fixture
-def svc(db_session, monkeypatch):
-    import app.models  # noqa: F401  (every table, so the notice's FKs resolve on flush)
+def env(db_session, monkeypatch):
+    import app.models  # noqa: F401  (every table, so FKs resolve on flush)
     from app.auth.models import User
+    from app.notices.models import Notice
 
-    actor = db_session.scalar(select(User).where(User.org_id.is_not(None)).limit(1))
-    if actor is None:
-        pytest.skip("no user in the dev database")
-    service = NoticesService(db_session)
+    user = db_session.query(User).filter(User.org_id.is_not(None)).first()
+    if user is None:
+        pytest.skip("no user in the test database")
     monkeypatch.setattr(db_session, "commit", db_session.flush)
-    monkeypatch.setattr(service, "_next_ref", lambda: "NOT-TEST")
-    return service, actor
+    notice = Notice(org_id=user.org_id, direction="received", source="upload", review_state="passed",
+                    owner_user_id=user.id, received_on=date(2026, 10, 6))
+    db_session.add(notice)
+    db_session.flush()
+    return db_session, user, notice
 
 
-def _create(service, actor, **over):
-    payload = {"subject": "Demand", "counterparty_name": "Northwind", **over}
-    return service.create_notice(actor=actor, payload=NoticeCreate(**payload))
+def test_counted_deadline_is_unconfirmed_with_the_wording_label(env):
+    """AC-023: the label quotes the notice and shows the sum; nobody has confirmed it."""
+    db, user, notice = env
+    row = dl.apply_notice_deadline(db, notice, RECEIPT_15, actor_user_id=user.id)
+    assert row.due_date == date(2026, 10, 21)
+    assert row.needs_confirmation and row.confirmed_by_user_id is None
+    assert row.source_label == ('Counted from the notice: "reply within 15 days of receipt hereof" '
+                                "— due Wed 21 Oct 2026 = received Tue 6 Oct 2026 + 15 days")
+    assert dl.next_deadline(notice).id == row.id
 
 
-def test_create_counts_the_date_and_defaults_the_owner_to_the_filer(svc):
-    """A received notice filed with no owner was never chased by the reminder
-    sweep; and the saved date must be counted by code, labelled unconfirmed."""
-    service, actor = svc
-    out = _create(service, actor, received_at=date(2026, 10, 6), deadline_basis=NoticeDeadlineFacts(**RECEIPT_15))
-    assert out["owner_user_id"] == actor.id
-    assert out["response_due_date"] == date(2026, 10, 21)
-    basis = out["deadline_basis"]
-    assert basis["set_by"] == "document" and basis["confirmed_by"] is None
-    assert basis["formula"] == "due Wed 21 Oct 2026 = received Tue 6 Oct 2026 + 15 days"
-    events = [e["body"] for e in out["events"] if e["kind"] == "deadline_changed"]
-    assert events and "calculated - not yet confirmed" in events[0]
+def test_no_countable_deadline_creates_no_row(env):
+    db, user, notice = env
+    assert dl.apply_notice_deadline(db, notice, {"stated": False}, actor_user_id=user.id) is None
+    assert dl.active_deadlines(notice) == []
 
 
-def test_a_different_date_on_create_is_a_persons_override(svc):
-    """The client's date is never trusted as 'the document's': if it differs from
-    what code counts, it is recorded as set by a person."""
-    service, actor = svc
-    out = _create(
-        service, actor, received_at=date(2026, 10, 6), response_due_date=date(2026, 10, 19),
-        deadline_basis=NoticeDeadlineFacts(**RECEIPT_15),
-    )
-    assert out["response_due_date"] == date(2026, 10, 19)
-    assert out["deadline_basis"]["set_by"] == "person"
-    assert out["deadline_basis"]["confirmed_by"] == actor.id
+def test_confirming_records_who_and_when_and_a_second_confirm_is_refused(env):
+    from fastapi import HTTPException
 
-
-def test_patch_null_clears_the_deadline_and_logs_before_and_after(svc, db_session):
-    """A wrong deadline could not be removed (null was skipped) and a date change
-    wrote no timeline entry — the trail of who moved a legal deadline was lost."""
-    from app.core.models import AuditLog
-
-    service, actor = svc
-    created = _create(service, actor, received_at=date(2026, 10, 6), deadline_basis=NoticeDeadlineFacts(**RECEIPT_15))
-    out = service.update_notice(
-        actor=actor, notice_id=created["id"], payload=NoticeUpdate(response_due_date=None)
-    )
-    assert out["response_due_date"] is None
-    assert out["deadline_posture"] == "none"
-    assert out["deadline_basis"]["set_by"] == "person"
-    body = [e["body"] for e in out["events"] if e["kind"] == "deadline_changed"][-1]
-    assert "received Tue 6 Oct 2026 + 15 days" in body and "no response deadline applies" in body
-    audit = db_session.scalar(
-        select(AuditLog).where(
-            AuditLog.resource_id == created["id"], AuditLog.action == "notice.deadline_changed"
-        )
-    )
-    assert audit.before["response_due_date"] == "2026-10-21"
-    assert audit.before["formula"].startswith("due Wed 21 Oct 2026")
-    assert audit.after["response_due_date"] is None
-
-
-def test_moving_the_received_date_keeps_a_confirmed_date_and_offers_the_recount(svc):
-    """A confirmed date was overwritten by code's recount the moment a date moved.
-    It must stay the deadline, with the recount beside it to re-confirm; confirming
-    accepts the recount and clears the flag."""
-    service, actor = svc
-    created = _create(
-        service, actor, received_at=date(2026, 10, 6), deadline_confirmed=True,
-        deadline_basis=NoticeDeadlineFacts(**RECEIPT_15),
-    )
-    assert created["deadline_basis"]["confirmed_by"] == actor.id
-    moved = service.update_notice(
-        actor=actor, notice_id=created["id"], payload=NoticeUpdate(received_at=date(2026, 10, 8))
-    )
-    assert moved["response_due_date"] == date(2026, 10, 21)
-    basis = moved["deadline_basis"]
-    assert basis["needs_reconfirm"] is True and basis["due"] == "2026-10-21"
-    assert basis["recomputed"]["due"] == "2026-10-23"
-    assert "received Thu 8 Oct 2026 + 15 days" in basis["recomputed"]["formula"]
-    confirmed = service.update_notice(
-        actor=actor, notice_id=created["id"], payload=NoticeUpdate(confirm_deadline=True)
-    )
-    assert confirmed["response_due_date"] == date(2026, 10, 23)
-    assert confirmed["deadline_basis"]["needs_reconfirm"] is False
-    assert confirmed["deadline_basis"]["recomputed"] is None
-    assert confirmed["deadline_basis"]["formula"].startswith("due Fri 23 Oct 2026")
-    assert any(e["kind"] == "deadline_confirmed" for e in confirmed["events"])
-
-
-def test_moving_the_date_back_clears_the_reconfirm(svc):
-    """A recount that lands back on the confirmed date has nothing to re-confirm."""
-    service, actor = svc
-    created = _create(
-        service, actor, received_at=date(2026, 10, 6), deadline_confirmed=True,
-        deadline_basis=NoticeDeadlineFacts(**RECEIPT_15),
-    )
-    service.update_notice(actor=actor, notice_id=created["id"], payload=NoticeUpdate(received_at=date(2026, 10, 8)))
-    back = service.update_notice(actor=actor, notice_id=created["id"], payload=NoticeUpdate(received_at=date(2026, 10, 6)))
-    assert back["deadline_basis"]["needs_reconfirm"] is False
-    assert back["deadline_basis"]["recomputed"] is None
-
-
-def test_a_person_set_date_is_never_recounted(svc):
-    """Code must never overwrite a date a person set, even when the anchor moves."""
-    service, actor = svc
-    created = _create(service, actor, received_at=date(2026, 10, 6), deadline_basis=NoticeDeadlineFacts(**RECEIPT_15))
-    service.update_notice(actor=actor, notice_id=created["id"], payload=NoticeUpdate(response_due_date=date(2026, 10, 30)))
-    out = service.update_notice(actor=actor, notice_id=created["id"], payload=NoticeUpdate(received_at=date(2026, 10, 9)))
-    assert out["response_due_date"] == date(2026, 10, 30)
-
-
-def test_statutory_notice_needs_a_date_and_cannot_be_confirmed_blank(svc):
-    """No period in the notice: filed with no date, shown as needs_date, and a
-    'confirm' with nothing to confirm is refused rather than recorded."""
-    service, actor = svc
-    created = _create(service, actor, deadline_basis=NoticeDeadlineFacts(stated=False))
-    assert created["response_due_date"] is None
-    assert created["deadline_posture"] == "needs_date"
+    db, user, notice = env
+    row = dl.apply_notice_deadline(db, notice, RECEIPT_15, actor_user_id=user.id)
+    dl.confirm_deadline(db, notice, row.id, actor_user_id=user.id)
+    assert not row.needs_confirmation and row.confirmed_by_user_id == user.id and row.confirmed_at
     with pytest.raises(HTTPException) as err:
-        service.update_notice(actor=actor, notice_id=created["id"], payload=NoticeUpdate(confirm_deadline=True))
+        dl.confirm_deadline(db, notice, row.id, actor_user_id=user.id)
     assert err.value.status_code == 409
 
 
-def test_reminder_for_an_unconfirmed_date_says_so(svc, db_session):
-    """Reminders go out for a calculated date nobody confirmed, but must say it is
-    calculated and show the sum, so nobody mistakes it for a checked deadline."""
-    from app.notifications.models import Notification
-
-    service, actor = svc
-    received = date.today() - timedelta(days=10)
-    created = _create(service, actor, received_at=received, deadline_basis=NoticeDeadlineFacts(**RECEIPT_15))
-    service.run_reminders(org_id=actor.org_id)
-    note = db_session.scalar(
-        select(Notification).where(
-            Notification.user_id == actor.id, Notification.subject.like("%NOT-TEST%")
-        ).order_by(Notification.created_at.desc()).limit(1)
-    )
-    assert note is not None and created["owner_user_id"] == actor.id
-    assert "calculated - not yet confirmed" in note.body
-    assert "+ 15 days" in note.body
+def test_database_refuses_a_confirmed_calculated_row_without_a_confirmer(env):
+    """AC-024: the CHECK is the last line, if code ever forgets to record the confirmer."""
+    db, user, notice = env
+    row = dl.apply_notice_deadline(db, notice, RECEIPT_15, actor_user_id=user.id)
+    row.needs_confirmation = False
+    with pytest.raises(IntegrityError):
+        db.flush()
 
 
-def test_a_recount_to_a_later_date_is_reminded_again(svc, db_session):
-    """The reminder stamp survived a date change: after an 'overdue' reminder for a
-    wrong date, the corrected later date was never reminded (t7 ranks below overdue)."""
-    service, actor = svc
-    today = date.today()
-    created = _create(service, actor, received_at=today - timedelta(days=20),
-                      deadline_basis=NoticeDeadlineFacts(**RECEIPT_15))
-    service.run_reminders(org_id=actor.org_id)
-    notice = db_session.get(Notice, created["id"])
-    assert notice.last_reminder_stage == "overdue"
-    moved = service.update_notice(
-        actor=actor, notice_id=created["id"], payload=NoticeUpdate(received_at=today - timedelta(days=10))
-    )
-    assert moved["response_due_date"] == today + timedelta(days=5)
-    assert moved["last_reminder_stage"] is None and moved["last_reminder_at"] is None
-    service.run_reminders(org_id=actor.org_id)
-    assert db_session.get(Notice, created["id"]).last_reminder_stage == "t7"
+def test_a_changed_received_date_supersedes_and_asks_again(env):
+    """AC-026: the old row is kept as history; the new one needs confirming even if the old was."""
+    db, user, notice = env
+    old = dl.apply_notice_deadline(db, notice, RECEIPT_15, actor_user_id=user.id)
+    dl.confirm_deadline(db, notice, old.id, actor_user_id=user.id)
+    notice.received_on = date(2026, 10, 8)
+    dl.recount_after_anchor_change(db, notice, actor_user_id=user.id)
+    (new,) = dl.active_deadlines(notice)
+    assert new.due_date == date(2026, 10, 23) and new.needs_confirmation
+    assert old.superseded_by_id == new.id and old.superseded_at is not None
 
 
-# --- migration ---------------------------------------------------------------
+def test_recount_with_the_same_date_changes_nothing(env):
+    db, user, notice = env
+    old = dl.apply_notice_deadline(db, notice, RECEIPT_15, actor_user_id=user.id)
+    dl.recount_after_anchor_change(db, notice, actor_user_id=user.id)
+    assert [r.id for r in dl.active_deadlines(notice)] == [old.id]
 
-@pytest.mark.parametrize(
-    "command,expected",
-    [
-        (["upgrade", "0071_ai_call_log_eval_run:0072_notice_deadline_basis"], "ADD COLUMN deadline_basis"),
-        (["downgrade", "0072_notice_deadline_basis:0071_ai_call_log_eval_run"], "DROP COLUMN deadline_basis"),
-    ],
-)
-def test_migration_0072_upgrades_and_downgrades(command, expected):
-    """Every migration needs a working downgrade; checked as offline SQL so the
-    test never touches a real schema."""
-    result = subprocess.run(
-        [sys.executable, "-m", "alembic", *command, "--sql"],
-        check=True, capture_output=True, text=True,
-    )
-    assert expected in result.stdout
+
+def test_hearing_upsert_supersedes_on_a_new_date_and_cancels_when_it_vanishes(env):
+    db, _user, notice = env
+    label = dl.court_record_label(None, None)
+    a = dl.upsert_hearing_deadline(db, notice, due=date(2026, 12, 1), source_kind="court_record", source_label=label)
+    same = dl.upsert_hearing_deadline(db, notice, due=date(2026, 12, 1), source_kind="court_record", source_label=label)
+    assert same.id == a.id
+    b = dl.upsert_hearing_deadline(db, notice, due=date(2026, 12, 9), source_kind="court_record", source_label=label)
+    assert a.superseded_by_id == b.id and not b.needs_confirmation
+    assert dl.upsert_hearing_deadline(db, notice, due=None, source_kind="court_record", source_label=label) is None
+    assert dl.active_deadlines(notice) == [] and b.cancelled_at is not None
+
+
+def test_person_deadline_replace_and_cancel_labels(env):
+    db, user, notice = env
+    p = dl.add_person_deadline(db, notice, due_date=date(2026, 11, 1), title="File reply", actor_user_id=user.id)
+    assert p.source_label.startswith(f"Entered by {user.full_name} on ")
+    q = dl.replace_deadline(db, notice, p.id, due_date=date(2026, 11, 5), note="extended", actor_user_id=user.id)
+    assert p.superseded_by_id == q.id
+    dl.cancel_deadline(db, notice, q.id, reason="withdrawn", actor_user_id=user.id)
+    assert dl.active_deadlines(notice) == []
+
+
+def test_order_deadline_counts_from_the_order_date_once(env):
+    from app.notices.court.models import CourtCase, CourtCaseOrder
+
+    db, _user, notice = env
+    case = CourtCase(org_id=notice.org_id, provider_case_id="TESTCNR000000001", is_official_cnr=True)
+    db.add(case)
+    db.flush()
+    order = CourtCaseOrder(org_id=notice.org_id, court_case_id=case.id, provider_order_ref="o-1",
+                           kind="interim", order_date=date(2026, 10, 1))
+    db.add(order)
+    db.flush()
+    row = dl.create_order_deadline(db, notice, order=order, facts=_facts(runs_from="order_date"))
+    assert row.kind == "order" and row.due_date == date(2026, 10, 16) and row.needs_confirmation
+    assert row.source_label.startswith("Counted from the order of ")
+    assert dl.create_order_deadline(db, notice, order=order, facts=_facts(runs_from="order_date")) is None
+
+
+@pytest.fixture
+def sent_alerts(monkeypatch):
+    calls = []
+    mod = types.ModuleType("app.notices.alerts")
+    mod.alert = lambda db, **kw: calls.append(kw) or True
+    monkeypatch.setitem(sys.modules, "app.notices.alerts", mod)
+    return calls
+
+
+def test_each_stage_is_sent_once_per_deadline_and_unconfirmed_says_so(env, sent_alerts):
+    """AC-025: a re-run sends nothing; the calculated date is labelled in the subject."""
+    db, user, notice = env
+    due = date(2026, 10, 21)
+    dl.apply_notice_deadline(db, notice, RECEIPT_15, actor_user_id=user.id)
+    day = due - timedelta(days=5)
+    assert dl.run_deadline_reminders(db, today=day)["sent"] == 1
+    assert dl.run_deadline_reminders(db, today=day)["sent"] == 0
+    assert dl.run_deadline_reminders(db, today=due - timedelta(days=1))["sent"] == 1
+    assert [c["event_type"] for c in sent_alerts] == ["notice.reminder.t7", "notice.reminder.t3"]
+    assert dl.UNCONFIRMED in sent_alerts[0]["subject"]
+
+
+@pytest.mark.parametrize("stop", ["responded", "closed", "not_owned"])
+def test_reminders_stop_when_answered_closed_or_not_owned(env, sent_alerts, stop):
+    """AC-027: no chasing once the work is done (closed covers 'not ours')."""
+    db, user, notice = env
+    dl.apply_notice_deadline(db, notice, RECEIPT_15, actor_user_id=user.id)
+    if stop == "not_owned":
+        notice.owner_user_id = None
+    else:
+        notice.status = stop
+        if stop == "closed":
+            notice.closure_reason = "not_ours"
+    db.flush()
+    assert dl.run_deadline_reminders(db, today=date(2026, 10, 22))["sent"] == 0
+    assert sent_alerts == []

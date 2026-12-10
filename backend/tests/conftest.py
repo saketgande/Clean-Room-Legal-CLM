@@ -27,8 +27,13 @@ from collections.abc import Generator
 
 os.environ.setdefault("ENVIRONMENT", "test")
 os.environ.setdefault("GUARDRAILS_MODEL", "claude-haiku-4-5-20251001")
-for _mock in ("MOCK_CLAUDE", "MOCK_GUARDRAILS", "MOCK_DOCUSIGN", "MOCK_REDUCTO", "MOCK_RESEND", "MOCK_SENDGRID"):
+for _mock in ("MOCK_CLAUDE", "MOCK_GUARDRAILS", "MOCK_DOCUSIGN", "MOCK_REDUCTO", "MOCK_RESEND", "MOCK_SENDGRID", "MOCK_ECOURTS"):
     os.environ[_mock] = "true"
+# A dev .env may switch notice emails off; tests exercise the mocked send path by default.
+os.environ["NOTICE_EMAILS_ENABLED"] = "true"
+# Gate open so court features run against the mock; no test can reach the real provider
+# because MOCK_ECOURTS is forced on above.
+os.environ["COURT_SYNC_ENABLED"] = "true"
 # Forced off for the same reason the mocks are forced on: the dev container
 # exports DISABLE_RBAC=true, and inheriting it would make every permission
 # assertion in the suite pass vacuously against a permission system that is

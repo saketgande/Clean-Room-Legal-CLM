@@ -74,12 +74,14 @@ TRADEMARK_PERMISSIONS = {
 #   read   — see the register + a notice's timeline
 #   create — file a received notice / draft an outbound one
 #   update — edit, assign, change status, add notes
+#   assigned — see and act on notices assigned to you or your team (read = sees all)
 # Deleting is gated on admin_panel:access instead, since it destroys the
 # timeline a notice's handling is evidenced by.
 NOTICE_PERMISSIONS = {
     "notice:read",
     "notice:create",
     "notice:update",
+    "notice:assigned",
 }
 
 # Org-unit hierarchy + delegation self-service:
@@ -171,6 +173,8 @@ DEFAULT_ROLE_PERMISSIONS: dict[str, set[str]] = {
         "intake:create",  # any employee can file + track their own requests
         "trademark:read",
         "trademark:create",
+        # Business users see and act only on notices assigned to them or their team (not the register).
+        "notice:assigned",
         "org_unit:read",
         "delegation:manage",
         "menu:read",
@@ -204,6 +208,7 @@ DEFAULT_ROLE_PERMISSIONS: dict[str, set[str]] = {
         "notice:read",
         "notice:create",
         "notice:update",
+        "notice:assigned",
         "org_unit:read",
         "delegation:manage",
         "menu:read",
@@ -219,6 +224,7 @@ DEFAULT_ROLE_PERMISSIONS: dict[str, set[str]] = {
         "intake:create",
         "intake:read",
         "notice:read",
+        "notice:assigned",
         "org_unit:read",
         "delegation:manage",
         "menu:read",

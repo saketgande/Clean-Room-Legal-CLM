@@ -238,6 +238,113 @@ for _spec in BUILTIN_FLOWS:
     if _spec["name"] == "General Legal Question":
         _spec["used_for"] = [{"type_label": "Legal Question — General"}]
 
+# "Ask Legal" on a notice files a request of this type; pinned like the General Legal
+# Question flow, and (see workflows.service._used_for_rank) not yielded to litigation.
+BUILTIN_FLOWS.append({
+    "name": "Litigation Support",
+    "description": "A lawyer helps with a legal notice: advice, a drafted reply or counsel briefed, then back to the notice owner.",
+    "eval_order": 88,
+    "criteria": {},
+    "used_for": [{"type_label": "Litigation Support"}],
+    "steps": stages.infer([
+        _msa("human_task", "Assign a lawyer", "legal_counsel", _HEAD, 8, ["complete"], "Pick the lawyer who will handle this notice."),
+        _msa("human_task", "Prepare the answer", "legal_counsel", _LOADED, 48, ["complete"],
+             "Advise, draft the reply or brief counsel, as the request asks. The notice text, what Aegis read, the court record and the deadlines are in this request."),
+        _msa("human_task", "Review", "legal_counsel", _HEAD, 24, ["approve", "request_changes"], "Check the answer before it goes back."),
+        {"id": str(uuid.uuid4()), "type": "notify", "name": "Back to the case",
+         "config": {"message": "The answer goes back to the notice owner."}},
+    ]),
+})
+
+
+# Notice workflows (spec 018 A2.3): a notice pins a copy of these steps and its tracker works out each step
+# from the notice's own facts. A "system step" is an ai_task whose config.notice_step names what completes it.
+def _sys(key, name):
+    return {"id": str(uuid.uuid4()), "type": "ai_task", "name": name, "config": {"notice_step": key}}
+
+
+def _notice_task(type_, name, sla, text):
+    assign = _HEAD if type_ == "approval" else "The notice owner"
+    # paper_only: with no paper notice (a court-found case) there is nothing to do, so the tracker skips it
+    return {"id": str(uuid.uuid4()), "type": type_, "name": name,
+            "config": {"assign_by": assign, "sla_hours": sla, "instructions": text, "paper_only": True}}
+
+
+def _event_task(type_, name, text, **cfg):
+    """A task or approval for an event (not paper-bound); `cfg` adds due_days / sla_hours / options / when_risk."""
+    assign = _HEAD if type_ == "approval" else "The notice owner"
+    return {"id": str(uuid.uuid4()), "type": type_, "name": name,
+            "config": {"assign_by": assign, "instructions": text, **cfg}}
+
+
+def _decision(name, sla, text, options):
+    step = _notice_task("human_task", name, sla, text)
+    step["config"]["options"] = options
+    return step
+
+
+_NOTICE_OPENING = [("received", "Received"), ("ai_read", "AI reads"), ("check_details", "Check details"),
+                   ("assign", "Assign"), ("acknowledge", "Acknowledge")]
+BUILTIN_FLOWS.append({
+    "name": "Notice — filed against us",
+    "description": "A notice or case filed against us: read, checked, assigned and acknowledged, then the reply is "
+                   "decided, approved by the team head and filed. Hearings follow in the case file once the court has it.",
+    "eval_order": 60, "criteria": {"trigger": "opened"}, "used_for": [{"form": "notice", "agreement_type": "them"}],
+    "steps": stages.infer([
+        *[_sys(k, n) for k, n in _NOTICE_OPENING], _sys("paper_notice", "Paper notice"),
+        _decision("Decide response", 48, "Decide how to respond, then draft the reply with the notice, the court record and the deadlines in front of you.",
+                  ["Reply", "Settle", "No reply"]),
+        _notice_task("approval", "Approve response", 24, "Check the reply before it goes out."),
+        _sys("response_recorded", "File / send reply"),
+        # A new case against us (D7): counsel is engaged within about 3 days (72 h after the step before), and a
+        # high-risk case has its strategy approved. Not paper_only (D7): a case found in the court record gets them too.
+        _event_task("human_task", "Engage counsel", "Engage counsel for this case and note who was engaged.", sla_hours=72),
+        _event_task("approval", "Approve strategy", "Approve the strategy for a high-risk case.", when_risk=["high"]),
+    ]),
+})
+BUILTIN_FLOWS.append({
+    "name": "Notice — filed by us",
+    "description": "A notice or case we start: recorded and checked, the notice prepared, approved by the team "
+                   "head and sent, then their reply.",
+    "eval_order": 61, "criteria": {"trigger": "opened"}, "used_for": [{"form": "notice", "agreement_type": "us"}],
+    "steps": stages.infer([
+        _sys("received", "Recorded"), *[_sys(k, n) for k, n in _NOTICE_OPENING[1:]],
+        _notice_task("human_task", "Prepare notice", 48, "Prepare the notice we are sending."),
+        _notice_task("approval", "Approve notice", 24, "Check the notice before it is sent."),
+        _sys("notice_sent", "Send notice"), _sys("response_recorded", "Their reply"),
+    ]),
+})
+
+
+def _event_flow(name, description, order, trigger, steps, **criteria):
+    BUILTIN_FLOWS.append({
+        "name": name, "description": description, "eval_order": order,
+        "criteria": {"trigger": trigger, **criteria}, "used_for": [{"form": "notice", "agreement_type": None}],
+        "steps": stages.infer(steps)})
+
+
+# Notice workflows that start on an event in the case (A5.14). Due days are starting points the admin edits;
+# Aegis does not work out limitation periods.
+_event_flow("Hearing coming up", "A week before a hearing: the lawyer briefs counsel and gets the papers ready.", 62,
+            "hearing_upcoming", [_event_task("human_task", "Brief counsel and ready the papers",
+                                             "Brief counsel and have the papers ready for the hearing.", due_days=-3)],
+            trigger_days=7)
+_event_flow("Order gives a direction", "The court's order states a deadline: confirm it and act on the order.", 63,
+            "order_direction", [_event_task("human_task", "Confirm the deadline and act on the order",
+                                            "Check the deadline the order gives and do what it asks.", due_days=0)])
+_event_flow("Ruling against us", "A ruling went against us (or partly): decide whether to appeal, and have it approved.",
+            64, "ruling_against", [
+                _event_task("human_task", "Decide: appeal or accept",
+                            "Decide how to answer the ruling. Check the limitation period for that court before the "
+                            "time to appeal runs out.", options=["Appeal", "Accept", "Seek review"], due_days=20),
+                _event_task("approval", "Approve the decision", "Approve the decision on the ruling.",
+                            when_risk=["high", "medium"])])
+_event_flow("Settlement offer", "A settlement offer arrived: assess it and have the answer approved.", 65,
+            "settlement_offer", [
+                _event_task("human_task", "Assess the offer", "Weigh the offer and record what we do with it.",
+                            options=["Accept", "Reject", "Counter"], due_days=7),
+                _event_task("approval", "Approve", "Approve the answer to the offer.")])
+
 BUILTIN_FLOWS.append({
     "name": "Master Services Agreement",
     "description": "Full MSA lifecycle — draft, legal review, a conditional parallel Quality + Privacy review, counterparty negotiation, Finance approval of the agreed terms, signature, and automated activation.",

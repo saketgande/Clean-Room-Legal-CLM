@@ -160,6 +160,9 @@ def test_runtime_settings_accepts_a_correctly_locked_down_production_config():
         mock_signa=False,
         mock_tmsearch=False,
         mock_serper=False,
+        # Gate stays at its default (off) so no key is needed; conftest's env must not leak in.
+        mock_ecourts=False,
+        court_sync_enabled=False,
         # DocuSign Connect HMAC is required once DocuSign is live (mock off),
         # and public links must use a non-loopback https base URL.
         docusign_connect_hmac_key="z" * 40,
@@ -216,6 +219,8 @@ def _prod_settings(**overrides) -> Settings:
         mock_signa=False,
         mock_tmsearch=False,
         mock_serper=False,
+        mock_ecourts=False,
+        court_sync_enabled=False,
         docusign_connect_hmac_key="z" * 40,
         app_base_url="https://app.example.com",
         cors_origins="https://app.example.com",
@@ -243,3 +248,19 @@ def test_runtime_settings_reject_unparseable_intake_limit_in_prod():
     with pytest.raises(RuntimeError) as exc:
         validate_runtime_settings(_prod_settings(rate_limit_intake_create="ten per minute"))
     assert "RATE_LIMIT_INTAKE_CREATE" in str(exc.value)
+
+
+def test_court_sync_on_without_a_key_refused_in_production():
+    """Gate on with no key would fail every provider call and block the provider on auth."""
+    # CI has no .env, so the passing config names its own email sender.
+    mail = dict(resend_api_key="re_test_key", resend_from_email="legal@clm.acme.test")
+    with pytest.raises(RuntimeError, match="ECOURTS_API_KEY"):
+        validate_runtime_settings(_prod_settings(court_sync_enabled=True, ecourts_api_key=None, **mail))
+    validate_runtime_settings(_prod_settings(court_sync_enabled=True, ecourts_api_key="k", **mail))
+
+
+def test_non_https_ecourts_base_url_refused_in_production():
+    with pytest.raises(RuntimeError, match="ECOURTS_BASE_URL"):
+        validate_runtime_settings(_prod_settings(ecourts_base_url="http://x.test/api/"))
+    with pytest.raises(RuntimeError, match="MOCK_ECOURTS"):
+        validate_runtime_settings(_prod_settings(mock_ecourts=True))

@@ -48,6 +48,8 @@ from app.menu_security.routes import (
     screen_access_router,
     screens_router,
 )
+from app.notices.court.routes import router as notices_court_router
+from app.notices.exec_routes import router as notices_exec_router
 from app.notices.routes import router as notices_router
 from app.notifications.routes import router as notifications_router
 from app.obligations.routes import router as obligations_router
@@ -203,6 +205,9 @@ def create_app() -> FastAPI:
     app.include_router(approvals_router, prefix=prefix)
     app.include_router(signatures_router, prefix=prefix)
     app.include_router(obligations_router, prefix=prefix)
+    # Court router first: its paths must win over the notices router's /{notice_id} routes.
+    app.include_router(notices_court_router, prefix=prefix)
+    app.include_router(notices_exec_router, prefix=prefix)
     app.include_router(notices_router, prefix=prefix)
     app.include_router(renewals_router, prefix=prefix)
     app.include_router(trademarks_router, prefix=prefix)

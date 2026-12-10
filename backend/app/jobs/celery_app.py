@@ -91,6 +91,30 @@ celery_app.conf.beat_schedule = {
         "task": "app.jobs.tasks.send_notice_reminders",
         "schedule": crontab(hour=8, minute=5),  # daily, just after obligations
     },
+    "notice-weekly-digest": {
+        "task": "app.jobs.tasks.notice_weekly_digest",
+        "schedule": crontab(day_of_week=1, hour=2, minute=0),  # Monday 02:00 UTC = 07:30 IST
+    },
+    "notice-workflow-tick": {
+        "task": "app.jobs.tasks.notice_workflow_tick",
+        "schedule": crontab(hour=7, minute=40),  # daily 07:40 UTC (13:10 IST)
+    },
+    "notice-ack-watch": {
+        "task": "app.jobs.tasks.notice_ack_watch",
+        "schedule": crontab(minute="*/15"),
+    },
+    "court-sync-tick": {
+        "task": "app.jobs.tasks.court_sync_tick",
+        "schedule": crontab(minute="*/2"),
+    },
+    "court-sync-schedule": {
+        "task": "app.jobs.tasks.court_sync_schedule",
+        "schedule": crontab(hour=1, minute=0),  # 06:30 IST
+    },
+    "court-discovery": {
+        "task": "app.jobs.tasks.court_discovery",
+        "schedule": crontab(hour=1, minute=30),  # 07:00 IST
+    },
     "prune-expired-tokens": {
         "task": "app.jobs.tasks.prune_expired_tokens",
         "schedule": crontab(minute=0),  # hourly

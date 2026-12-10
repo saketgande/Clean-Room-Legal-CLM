@@ -9,7 +9,7 @@ Owner agents: backend-dev, db-engineer
 - `IntakeDocument` (table `intake_document`, org_scoped=True, soft_delete=False) -- FKs: request_id->intake_request.id
 - `IntakeDraft` (table `intake_draft`, org_scoped=True, soft_delete=False) -- FKs: user_id->user.id
 - `IntakeHandoff` (table `intake_handoff`, org_scoped=True, soft_delete=False) -- FKs: request_id->intake_request.id
-- `IntakeRequest` (table `intake_request`, org_scoped=True, soft_delete=False) -- FKs: requester_user_id->user.id, assigned_to_user_id->user.id, approval_gate_user_id->user.id, triaged_by_user_id->user.id, contract_id->contract.id, counterparty_id->counterparty.id, legal_entity_id->legal_entity.id, filed_via_api_key_id->api_key.id
+- `IntakeRequest` (table `intake_request`, org_scoped=True, soft_delete=False) -- FKs: requester_user_id->user.id, assigned_to_user_id->user.id, approval_gate_user_id->user.id, triaged_by_user_id->user.id, contract_id->contract.id, notice_id->notice.id, counterparty_id->counterparty.id, legal_entity_id->legal_entity.id, filed_via_api_key_id->api_key.id
 - `IntakeTask` (table `intake_task`, org_scoped=True, soft_delete=False) -- FKs: request_id->intake_request.id, assignee_user_id->user.id
 - `IntakeTeam` (table `intake_team`, org_scoped=True, soft_delete=False) -- FKs: overflow_team_id->intake_team.id
 - `IntakeTeamMember` (table `intake_team_member`, org_scoped=True, soft_delete=False) -- FKs: team_id->intake_team.id, user_id->user.id

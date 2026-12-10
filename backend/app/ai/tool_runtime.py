@@ -32,7 +32,6 @@ from app.ai.tool_registry import (
     CompleteTaskInput,
     ContractHandleInput,
     CreateIntakeRequestInput,
-    CreateNoticeInput,
     CreateWorkflowInput,
     DecideApprovalInput,
     DraftFromTemplateInput,
@@ -127,6 +126,43 @@ from app.tabular_review.service import dispatch_cells
 QUERY_WAIT_SECONDS = 90
 QUERY_POLL_SECONDS = 3
 QUERY_LIST_LIMIT = 50
+
+
+def _case_facts(db: Session, ids: list[str]) -> dict[str, dict[str, Any]]:
+    """Case state, risk, department, next hearing and last outcome for notices, in one query, from the
+    same expressions the Cases page uses (never recomputed here)."""
+    from app.notices import case_status
+    from app.notices.court.models import CourtCase
+    from app.notices.models import Notice, NoticeHearing
+
+    if not ids:
+        return {}
+    today = case_status.local_today()
+    nxt = (select(func.min(NoticeHearing.hearing_date)).where(
+        NoticeHearing.notice_id == Notice.id, NoticeHearing.hearing_date >= today,
+        or_(NoticeHearing.outcome.is_(None), NoticeHearing.outcome != "moved")).scalar_subquery())
+    rows = db.execute(
+        select(Notice.id, case_status.status_expr(today), case_status.court_data_stale_expr(),
+               Notice.department, Notice.risk, nxt, case_status.last_outcome_expr())
+        .select_from(Notice).outerjoin(CourtCase, CourtCase.id == Notice.court_case_id)
+        .where(Notice.id.in_(ids)))
+    return {r[0]: {"case_state": r[1], "court_data_stale": bool(r[2]), "department": r[3], "risk": r[4],
+                   "next_hearing": r[5], "last_outcome": r[6]} for r in rows}
+
+
+def _notice_brief(n: Any, facts: dict[str, Any] | None = None) -> dict[str, Any]:
+    """The plain fields the model can use; ids stay out except the notice id other tools take."""
+    nd, c = n.next_deadline, n.court
+    return {
+        "notice_id": n.id, "ref": n.ref, "subject": n.subject, "status": n.status,
+        "owner": n.owner.name if n.owner else None,
+        "next_deadline": {"due_date": nd.due_date, "source": nd.source_label, "days_to_due": nd.days_to_due,
+                          "needs_confirmation": nd.needs_confirmation} if nd else None,
+        "court_status": c.status if c else None,
+        # where the case stands, as the Cases page computes it; `court_status` above is the court's own word
+        **(facts or {"case_state": None, "court_data_stale": None, "department": None, "risk": None,
+                     "next_hearing": None, "last_outcome": None}),
+    }
 
 
 class ToolRuntime:
@@ -483,8 +519,6 @@ class ToolRuntime:
             return self._send_for_negotiation(db, payload=payload, user=user)
         if tool_name == "list_notices":
             return self._list_notices(db, payload=payload, user=user)
-        if tool_name == "create_notice":
-            return await run_in_threadpool(self._create_notice, db, payload=payload, user=user)
         if tool_name == "draft_notice_response":
             return await run_in_threadpool(self._draft_notice_response, db, payload=payload, user=user)
         if tool_name == "complete_obligation":
@@ -754,31 +788,31 @@ class ToolRuntime:
                 "note": "Send this link to the counterparty; their returned redline is recorded as the next round."}
 
     def _list_notices(self, db: Session, *, payload: ListNoticesInput, user: User) -> dict[str, Any]:
+        from datetime import timedelta
+
+        from app.core.database import utcnow
+        from app.notices import schemas as ns
         from app.notices.service import NoticesService
 
-        rows = NoticesService(db).list_notices(user=user, status_filter=payload.status, overdue_only=payload.overdue_only)
-        return {"count": len(rows), "total": len(rows), "notices": rows[:25]}
-
-    def _create_notice(self, db: Session, *, payload: CreateNoticeInput, user: User) -> dict[str, Any]:
-        from app.notices.schemas import NoticeCreate
-        from app.notices.service import NoticesService
-
-        nc = NoticeCreate(
-            subject=payload.subject, counterparty_name=payload.counterparty_name,
-            direction=payload.direction, notice_type=payload.notice_type,
-            description=payload.description, contract_id=payload.contract_id,
+        overdue = payload.overdue_only or payload.status == "overdue"
+        status = None if payload.status in (None, "overdue") else payload.status
+        if status and status not in ns.NoticeStatusLit.__args__:
+            return {"count": 0, "total": 0, "notices": [], "note": f"Unknown status '{status}'."}
+        params = ns.NoticeListParams(
+            tab="closed" if status == "closed" else "open", status=status, page_size=200,
+            deadline_to=utcnow().date() - timedelta(days=1) if overdue else None,
         )
-        res = NoticesService(db).create_notice(actor=user, payload=nc)
-        db.commit()
-        return {"created": True, **({k: res.get(k) for k in ("id", "ref", "subject", "status")} if isinstance(res, dict) else {})}
+        res = NoticesService(db).list_notices(user, params)
+        facts = _case_facts(db, [n.id for n in res.items[:25]])
+        return {"count": min(len(res.items), 25), "total": res.total,
+                "notices": [_notice_brief(n, facts.get(n.id)) for n in res.items[:25]]}
 
     def _draft_notice_response(self, db: Session, *, payload: NoticeRef, user: User) -> dict[str, Any]:
         from app.notices.service import NoticesService
 
-        res = NoticesService(db).draft_response(actor=user, notice_id=payload.notice_id)
+        res = NoticesService(db).draft_reply(user, payload.notice_id)
         db.commit()
-        draft = res.get("draft_response") if isinstance(res, dict) else None
-        return {"drafted": True, "notice_id": payload.notice_id, "response": draft}
+        return {"drafted": True, "notice_id": payload.notice_id, "ref": res.ref, "response": res.draft_reply}
 
     def _complete_obligation(self, db: Session, *, payload: CompleteObligationInput, user: User) -> dict[str, Any]:
         from app.obligations.models import Obligation
@@ -966,7 +1000,11 @@ class ToolRuntime:
     def _read_notice(self, db: Session, *, payload: NoticeRef, user: User) -> dict[str, Any]:
         from app.notices.service import NoticesService
 
-        return NoticesService(db).get_notice(user=user, notice_id=payload.notice_id)
+        d = NoticesService(db).get_detail(user, payload.notice_id)
+        return {**_notice_brief(d, _case_facts(db, [d.id]).get(d.id)), "direction": d.direction, "counterparty": d.counterparty_name,
+                "summary": d.summary, "notice_date": d.notice_date, "served_on": d.served_on,
+                "parties": [p.model_dump() for p in d.parties], "court_reference": d.court_reference.model_dump(),
+                "deadlines": [x.model_dump(mode="json") for x in d.deadlines], "draft_reply": d.draft_reply}
 
     def _read_contract(
         self,

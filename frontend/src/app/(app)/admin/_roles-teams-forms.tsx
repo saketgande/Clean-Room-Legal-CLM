@@ -136,13 +136,15 @@ export function TeamEditorUI({ team, name, setName, keyVal, setKey, strategy, se
   strategy: string; setStrategy: (v: IntakeTeam["strategy"]) => void; overflow: string; setOverflow: (v: string) => void; teams: IntakeTeam[];
   defaultIntake: boolean; setDefaultIntake: (v: boolean) => void; expertise: string[]; departments: string[];
   onExpertise: (v: string) => void; onDepartments: (v: string) => void; categories: string[]; units: string[];
-  members: { user_id: string; capacity: number }[]; setMembers: (m: { user_id: string; capacity: number }[]) => void; users: UserResponse[];
+  members: { user_id: string; capacity: number; is_lead?: boolean }[]; setMembers: (m: { user_id: string; capacity: number; is_lead?: boolean }[]) => void; users: UserResponse[];
   busy: boolean; canSave: boolean; onSave: () => void; onClose: () => void;
 }) {
   const [q, setQ] = useState("");
   const ids = new Set(members.map((m) => m.user_id));
   const addable = users.filter((u) => !ids.has(u.id) && (!q.trim() || `${u.full_name} ${u.email}`.toLowerCase().includes(q.trim().toLowerCase())));
   const setCap = (i: number, c: number) => setMembers(members.map((x, j) => (j === i ? { ...x, capacity: Math.max(0, c) } : x)));
+  // One lead per team (server enforces too): choosing a lead clears the previous one; clicking the lead again clears it.
+  const setLead = (i: number) => setMembers(members.map((x, j) => ({ ...x, is_lead: j === i ? !x.is_lead : false })));
   const ChipRow = ({ opts, sel, on }: { opts: string[]; sel: string[]; on: (v: string) => void }) => (
     <div className="rtd-chips">{opts.map((o) => <button key={o} type="button" className={`rtd-chip${sel.includes(o) ? " on" : ""}`} aria-pressed={sel.includes(o)} onClick={() => on(o)}>{sel.includes(o) && <Check size={12} />}{o}</button>)}</div>
   );
@@ -181,7 +183,7 @@ export function TeamEditorUI({ team, name, setName, keyVal, setKey, strategy, se
         <ChipRow opts={units} sel={departments} on={onDepartments} />
       </Section>
 
-      <Section title={`Members (${members.length})`} hint="Capacity is how many open items a person can hold. 0 means no limit.">
+      <Section title={`Members (${members.length})`} hint="Capacity is how many open items a person can hold. 0 means no limit. Lead: backup owner for notices routed to this team.">
         {members.length === 0 && <div className="rtd-info warn">No members yet. A workflow step using this team would stall.</div>}
         <ul className="rtd-members">
           {members.map((m, i) => {
@@ -196,6 +198,7 @@ export function TeamEditorUI({ team, name, setName, keyVal, setKey, strategy, se
                   <output>{m.capacity || "∞"}</output>
                   <button type="button" aria-label="More capacity" onClick={() => setCap(i, m.capacity + 1)}><Plus size={14} /></button>
                 </span>
+                <button type="button" className={`rtd-chip${m.is_lead ? " on" : ""}`} aria-pressed={!!m.is_lead} aria-label={`Lead: ${n}`} title="Backup owner for notices routed to this team." onClick={() => setLead(i)}>{m.is_lead && <Check size={12} />}Lead</button>
                 <button type="button" className="rtd-rm" aria-label={`Remove ${n}`} onClick={() => setMembers(members.filter((_, j) => j !== i))}><X size={15} /></button>
               </li>
             );

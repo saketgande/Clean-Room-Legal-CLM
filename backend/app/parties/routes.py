@@ -20,6 +20,7 @@ class EntityIn(BaseModel):
     jurisdiction: str | None = Field(default=None, max_length=120)
     registered_address: str | None = Field(default=None, max_length=2000)
     authorised_signatory: str | None = Field(default=None, max_length=200)
+    aliases: list[str] = Field(default_factory=list)  # checked by service.clean_aliases
 
 
 class EntityPatch(BaseModel):
@@ -27,6 +28,7 @@ class EntityPatch(BaseModel):
     jurisdiction: str | None = Field(default=None, max_length=120)
     registered_address: str | None = Field(default=None, max_length=2000)
     authorised_signatory: str | None = Field(default=None, max_length=200)
+    aliases: list[str] | None = None
     active: bool | None = None
 
 
@@ -36,6 +38,7 @@ class EntityOut(BaseModel):
     jurisdiction: str | None = None
     registered_address: str | None = None
     authorised_signatory: str | None = None
+    aliases: list[str] = Field(default_factory=list)
     active: bool
     source: str
     external_ref: str | None = None

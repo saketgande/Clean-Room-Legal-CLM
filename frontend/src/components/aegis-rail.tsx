@@ -5,24 +5,26 @@
 // (scoped `.aerail`, dark-mode via the app's `.dark` class). Nav is complete so
 // nothing is unreachable; items gate on the same permissions as before.
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { menuApi } from "@/lib/endpoints";
-import type { MenuNode } from "@/lib/types";
+import { menuApi, noticesApi } from "@/lib/endpoints";
+import { buildRailSections, MONITORING, onPath } from "@/lib/rail-sections";
+import { NoticesRailLinks, noticesPages } from "@/components/notices-rail";
 
 const svg = (p: string) => <svg className="ic" viewBox="0 0 24 24" dangerouslySetInnerHTML={{ __html: p }} />;
 
 function isActive(pathname: string, href: string): boolean {
   if (href === "/") return pathname === "/";
-  if (href === "/contracts") return pathname === "/contracts" || pathname.startsWith("/contracts/");
   if (href === "/workflow-builder") return pathname.startsWith("/workflow-builder");
   // "My trademarks" is /trademarks, the prefix of every sibling Trademark Suite
   // route (/trademarks/dashboard, /intake, ...) — exact match keeps it from lighting up with them.
   if (href === "/trademarks") return pathname === "/trademarks";
-  return pathname === href || pathname.startsWith(href + "/");
+  return onPath(pathname, href);
 }
+
+const chev = <svg className="chev" viewBox="0 0 24 24" aria-hidden><path d="m9 6 6 6-6 6" /></svg>;
 
 export function AegisRail({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
@@ -45,21 +47,38 @@ export function AegisRail({ onNavigate }: { onNavigate?: () => void }) {
     staleTime: 60_000,
   });
 
-  function renderNode(n: MenuNode, depth = 0): ReactNode {
-    if (n.menu_type === "group") {
-      return (
-        <div key={n.id}>
-          <div className="sec" style={depth ? { paddingLeft: depth * 8 } : undefined}><span>{n.label}</span></div>
-          {n.children.map((c) => renderNode(c, depth + 1))}
-        </div>
-      );
-    }
-    // Notifications live in the top bar (bell), not the sidebar.
-    if (n.route_path === "/notifications") return null;
-    return (
-      <Link key={n.id} href={n.route_path ?? "#"} onClick={onNavigate} title={collapsed ? n.label : undefined} aria-label={n.label} className={isActive(pathname, n.route_path ?? "") ? "on" : ""}>{svg(n.icon ?? "")}<span>{n.label}</span></Link>
-    );
+  const sections = useMemo(() => buildRailSections(data?.nodes ?? []), [data]);
+  const hasNotices = sections.some((x) => x.notices);
+  const summary = useQuery({ queryKey: ["notices", "summary"], queryFn: noticesApi.summary, staleTime: 60_000, enabled: hasNotices });
+  // The summary has no department-viewer flag, so a department view with anything in it is the signal (same cache key as the page).
+  const dept = useQuery({ queryKey: ["notices", "department"], queryFn: noticesApi.department, retry: false, enabled: hasNotices });
+  const sm = summary.data;
+  const pages = noticesPages({
+    all: !!sm?.viewer.can_see_all,
+    dept: !!dept.data && (dept.data.cases.length > 0 || dept.data.actions.length > 0),
+    counts: { mine: sm?.tabs.mine, open: sm?.tabs.open, fix: sm?.tabs.to_check, found: sm?.tabs.possible_cases, review: sm?.tabs.review },
+  });
+
+  // Each section folds on its own and the sidebar remembers how it was left; the section you are in is always opened.
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    try { setOpen(JSON.parse(localStorage.getItem("aegis.rail.open") ?? "{}")); } catch { /* storage blocked: start folded */ }
+  }, []);
+  function toggle(id: string) {
+    setOpen((o) => {
+      const next = { ...o, [id]: !o[id] };
+      try { localStorage.setItem("aegis.rail.open", JSON.stringify(next)); } catch { /* ignore */ }
+      return next;
+    });
   }
+  const here = sections.find((x) => (x.notices ? pathname === "/notices" || pathname.startsWith("/notices/") : x.items.some((i) => isActive(pathname, i.href))))?.id;
+  useEffect(() => { if (here) setOpen((o) => (o[here] ? o : { ...o, [here]: true })); }, [here]);
+  const inMonitoring = MONITORING.some((h) => onPath(pathname, h));
+  useEffect(() => { if (inMonitoring) setOpen((o) => (o.monitoring ? o : { ...o, monitoring: true })); }, [inMonitoring]);
+
+  const link = (href: string, label: string, icon: string | null, key: string) => (
+    <Link key={key} href={href} onClick={onNavigate} title={collapsed ? label : undefined} aria-label={label} className={isActive(pathname, href) ? "on" : ""}>{svg(icon ?? "")}<span>{label}</span></Link>
+  );
 
   return (
     <aside className={`aerail${collapsed ? " collapsed" : ""}`} data-collapsed={collapsed}>
@@ -73,7 +92,24 @@ export function AegisRail({ onNavigate }: { onNavigate?: () => void }) {
         )}
       </div>
       <nav className="nav">
-        {(data?.nodes ?? []).map((n) => renderNode(n))}
+        {sections.map((sec) => {
+          // The icons-only rail shows everything, since its headings are just dividers and cannot be opened.
+          const isOpen = collapsed || !!open[sec.id];
+          if (!sec.label) return <div key={sec.id}>{sec.items.map((i) => link(i.href, i.label, i.icon, i.key))}</div>;
+          const rolled = sec.notices ? (pages.monitoring.find((p) => p.alert)?.count ?? 0) : 0;
+          return (
+            <div key={sec.id}>
+              <button type="button" className={`sec${here === sec.id ? " cur" : ""}`} aria-expanded={!!open[sec.id]} onClick={() => toggle(sec.id)}>
+                <span>{sec.label}</span>
+                {!open[sec.id] && !!rolled && <em className="red">{rolled}</em>}
+                {chev}
+              </button>
+              {isOpen && (sec.notices
+                ? <NoticesRailLinks pages={pages} pathname={pathname} onNavigate={onNavigate} svg={(p) => svg(p)} monitoringOpen={!!open.monitoring} showMonitoring={collapsed} onToggleMonitoring={() => toggle("monitoring")} />
+                : sec.items.map((i) => link(i.href, i.label, i.icon, i.key)))}
+            </div>
+          );
+        })}
       </nav>
     </aside>
   );
@@ -93,11 +129,23 @@ const RAIL_CSS = `
 .aerail.collapsed .brand b{display:none}
 .aerail.collapsed .tgl{margin:0}
 .aerail .nav{padding:4px 10px 8px;display:flex;flex-direction:column;gap:2px;overflow-y:auto;overflow-x:hidden;flex:1;min-height:0}
-.aerail .nav .sec{height:34px;display:flex;align-items:flex-end;padding:0 10px 6px;font:600 10.5px/1 var(--sans);letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3);white-space:nowrap;transition:opacity .15s}
-.aerail.collapsed .nav .sec{height:14px;padding:0;margin:6px 8px 0;border-top:1px solid var(--border);align-items:center}
-.aerail.collapsed .nav .sec span{opacity:0;width:0;overflow:hidden}
-.aerail .nav .sec:first-child{height:28px}
-.aerail.collapsed .nav>div:first-child>.sec{border-top:0;margin-top:0}
+.aerail .nav .sec{display:flex;align-items:center;gap:8px;width:100%;height:30px;margin-top:10px;padding:0 10px 0 8px;border:0;background:none;cursor:pointer;font:700 10.5px/1 var(--sans);letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3);white-space:nowrap;text-align:left;transition:color .15s}
+.aerail .nav .sec span{flex:1}
+.aerail .nav .sec:hover{color:var(--ink)}
+.aerail .nav .sec.cur{color:var(--accent)}
+.aerail .chev{width:12px;height:12px;flex:none;stroke:currentColor;stroke-width:2.2;fill:none;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s var(--ease)}
+.aerail .nav [aria-expanded="true"] .chev{transform:rotate(90deg)}
+.aerail .nav .mini{display:flex;align-items:center;gap:8px;width:100%;height:28px;margin-top:4px;padding:0 10px;border:0;background:none;cursor:pointer;font:700 10.5px/1 var(--sans);letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3);text-align:left}
+.aerail .nav .mini span{flex:1}
+.aerail .nav .mini:hover{color:var(--ink)}
+.aerail .nav em{font-style:normal}
+.aerail .nav em.cnt{font-size:11px;font-weight:500;color:var(--ink-3)}
+.aerail .nav a.on em.cnt{color:var(--accent)}
+.aerail .nav em.red{min-width:18px;padding:0 5px;border-radius:9px;background:#c80014;color:#fff;font-size:10.5px;font-weight:700;text-align:center;line-height:18px;letter-spacing:0}
+.aerail .nav a span{flex:1}
+.aerail.collapsed .nav .sec,.aerail.collapsed .nav .mini{height:1px;margin:8px 10px;padding:0;background:var(--border);pointer-events:none}
+.aerail.collapsed .nav .sec span,.aerail.collapsed .nav .mini span,.aerail.collapsed .nav .chev,.aerail.collapsed .nav em.cnt{display:none}
+.aerail.collapsed .nav em.red{position:absolute;top:2px;right:6px;min-width:14px;line-height:14px;font-size:9px;padding:0 3px}
 .aerail .nav a{position:relative;display:flex;align-items:center;gap:12px;height:36px;padding:0 10px;border-radius:10px;color:var(--ink-2);font-weight:500;text-decoration:none;cursor:pointer;font-size:13.5px;white-space:nowrap;transition:background .15s,color .15s}
 .aerail .nav a span{overflow:hidden;text-overflow:ellipsis;transition:opacity .18s}
 .aerail.collapsed .nav a{justify-content:center;padding:0}
