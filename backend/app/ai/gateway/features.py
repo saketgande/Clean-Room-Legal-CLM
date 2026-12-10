@@ -193,38 +193,7 @@ _AGENT_PROMPT_VERSIONS = {
     "notice_extraction_agent": "1.1.0",
     "intake_form_read": "1.1.0",
     "email_triage_agent": "1.1.0",
-}
-
-
-# Output models for agents, by feature key (skills carry theirs in the skill registry). An agent listed here
-# is validated by its model and sends Claude that model's JSON Schema; one not listed keeps the dict its
-# own module passes in. The models are pure Pydantic (app/ai/output_format) so they outlive this gateway.
-def _agent_output_models() -> dict[str, type[BaseModel]]:
-    from app.ai.output_format.email_triage import EmailTriageOutput
-    from app.ai.output_format.flow_router import FlowRouterOutput
-    from app.ai.output_format.intake_form_read import IntakeFormReadOutput
-    from app.ai.output_format.intake_triage import IntakeTriageOutput
-    from app.ai.output_format.litigation_intake import LitigationIntakeOutput
-    from app.ai.output_format.notice_extraction import NoticeExtractionOutput
-
-    return {
-        "intake_triage": IntakeTriageOutput,
-        "flow_router": FlowRouterOutput,
-        "litigation_intake_agent": LitigationIntakeOutput,
-        "notice_extraction_agent": NoticeExtractionOutput,
-        "intake_form_read": IntakeFormReadOutput,
-        "email_triage_agent": EmailTriageOutput,
-    }
-
-
-# Agents whose prompt text changed after their first release (the shape wording moved into the output model).
-# Everything else stays at the shared "1.0.0". The ledger's prompt_hash changes either way; this makes it readable.
-_AGENT_PROMPT_VERSIONS = {
-    "flow_router": "1.1.0",
-    "litigation_intake_agent": "1.1.0",
-    "notice_extraction_agent": "1.1.0",
-    "intake_form_read": "1.1.0",
-    "email_triage_agent": "1.1.0",
+    "case_category_agent": "1.1.0",  # + the department answer
 }
 
 
@@ -297,10 +266,6 @@ class FeatureRegistry:
         return {f.prompt_key: (f.label, f.category) for f in self._by_key.values()}
 
 
-# Agents whose prompt was reworded since 1.0.0 (standalone agents otherwise all start at 1.0.0).
-_AGENT_PROMPT_VERSIONS = {"case_category_agent": "1.1.0"}  # + the department answer
-
-
 def _label(key: str) -> tuple[str, str]:
     return _LABELS.get(key, (key.replace("_", " ").title(), "Other"))
 
@@ -350,7 +315,7 @@ def build_feature_registry() -> FeatureRegistry:
                 max_tokens=max_tokens,
                 temperature=agent.temperature,
                 tool_name=tool_name,
-                output_model=agent_models.get(agent.id),
+                output_model=_AGENT_OUTPUT_MODELS.get(agent.id) or agent_models.get(agent.id),
             )
         )
     task_models = _task_output_models()

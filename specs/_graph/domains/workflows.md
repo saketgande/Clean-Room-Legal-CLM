@@ -41,6 +41,7 @@ Owner agents: backend-dev, db-engineer
 - `0057_workflow_step_stages` (backend/alembic/versions/0057_workflow_step_stages.py)
 - `0060_workflow_types` (backend/alembic/versions/0060_workflow_types.py)
 - `0061_contract_workflow_library` (backend/alembic/versions/0061_contract_workflow_library.py)
+- `0087_notice_workflow_pin` (backend/alembic/versions/0087_notice_workflow_pin.py)
 
 ## Frontend counterpart
 
