@@ -40,8 +40,7 @@ from app.organizations.models import Organization
 # per key (defaults/<key>.txt), each written to pass the playbook that reviews
 # its contract type, plus any version an org has saved on the Templates page.
 # _DOC_TYPES is that table — contract_type is the string stored on the
-# Contract, which picks the reviewing playbook (and the NDA fast-lane, which
-# matches "nda").
+# Contract, which picks the reviewing playbook.
 
 
 # Which template each form (or kind of new agreement) drafts, read off the catalog so the binding the
@@ -250,6 +249,10 @@ class TemplateSkip(NamedTuple):
     note: str
 
 
+THEIR_PAPER_NOTE = ("This request is on the other side's paper, so it is not drafted from our template. "
+                    "Attach their document to the request: it becomes the contract.")
+
+
 def template_skip(request: IntakeRequest) -> TemplateSkip | None:
     """The reason this request gets no draft from our template, or None (spec 008 FR-53). A DPA request that
     says we are the Processor is one: our DPA template is written for the Controller, so drafting it would
@@ -259,6 +262,9 @@ def template_skip(request: IntakeRequest) -> TemplateSkip | None:
     The one place a "no draft from our template" rule goes: a person's draft call refuses with the note,
     and a workflow's draft step is skipped with it, before the bespoke-draft fallback. 006 Phase 2's "no
     active template" rule is added here."""
+    if (request.field_values or {}).get("paper") == "Their paper" and not request.contract_id:
+        # REQ-10408: an NDA on Helix's paper was drafted from OUR template because nothing linked their document.
+        return TemplateSkip("their_paper", "No draft: their paper", THEIR_PAPER_NOTE)
     if (resolve_doc_type(request) != "dpa" or (request.field_values or {}).get("our_role") != dpa.PROCESSOR_ROLE
             or request.contract_id):
         return None

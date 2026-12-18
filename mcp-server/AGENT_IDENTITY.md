@@ -26,8 +26,8 @@ identity or key between agents.
   `screen_access:manage` (screen grants). Assigning a role also requires the administrator to
   hold every permission the role carries (`intake:create` here). The seeded built-in admin
   account held all of them: QA followed this procedure end to end with it (verification.md).
-- The platform must run with RBAC enforced: `DISABLE_RBAC` must be `false`. The dev override
-  (`docker-compose.override.yml`) sets `DISABLE_RBAC=true`, which makes every signed-in user an
+- The platform must run with RBAC enforced: `DISABLE_RBAC` must be `false`. The dev stack
+  (`docker-compose.yml`) sets `DISABLE_RBAC=true`, which makes every signed-in user an
   organisation admin, so on a dev stack the least-privilege checks below will wrongly pass.
   Do the verification in step 8 on a stack with RBAC on. The production settings check refuses
   to boot with `DISABLE_RBAC` set.

@@ -119,9 +119,8 @@ def test_mutating_assistant_tools_are_not_stubbed():
     source = inspect.getsource(tool_runtime._execute_validated)
 
     assert "queued_for_ai_controller" not in source
-    assert "_generate_contract_docx" in source
+    assert "_draft_contract" in source
     assert "_edit_contract" in source
-    assert "_replicate_contract_version" in source
 
 
 def test_assistant_edit_creates_new_stored_version_artifact():
@@ -451,29 +450,37 @@ def test_legal_question_session_adds_intake_context_only_for_that_session_type()
 # who owns a request. A prompt-injected contract could otherwise make the model do
 # these on its own. (Decided 2026-10-05: lower-risk filing/notice/task/obligation
 # tools stay instant.)
-HIGH_RISK_TOOLS = {
-    "decide_approval",
-    "send_for_negotiation",
-    "add_contract_comment",
-    "advance_contract_stage",
-    "reassign_request",
-    "start_intake_workflow",
-    "advance_intake_workflow",
-    "create_workflow",
-    # already confirmation-gated before this change
-    "edit_contract",
-    "redraft_contract",
-    "redline_against_playbook",
-    "send_for_signature",
-    "external_share",
+# A merged tool is named with the action that does the risky thing.
+HIGH_RISK_CALLS = {
+    "decide_approval": {},
+    "share_contract": {"audience": "counterparty"},
+    "contract_comments": {"action": "add"},
+    "advance_contract_stage": {},
+    "assign_request": {},
+    "request_workflow": {"action": "start"},
+    "edit_contract": {},
+    "redraft_contract": {},
+    "playbook_review": {"redline": True},
+    "send_for_signature": {},
+    "review_suggestions": {"action": "accept"},
+    "contract_versions": {"action": "restore"},
+    "save_party": {"action": "add"},
+    "get_approval_chain": {"action": "reassign"},
+    "decide_renewal": {"action": "decide"},
+    "log_notice": {"direction": "outgoing"},
+    "notice_action": {"action": "close"},
+    "notice_deadlines_and_hearings": {"action": "cancel_deadline"},
+    "file_trademark_request": {},
 }
 
 
 def test_high_risk_assistant_tools_require_confirmation():
     from app.ai.tool_registry import tool_registry
 
-    missing = sorted(n for n in HIGH_RISK_TOOLS if not tool_registry.get(n).requires_confirmation)
+    missing = sorted(n for n, args in HIGH_RISK_CALLS.items() if tool_registry.get(n).mode(args) != "confirm")
     assert missing == []
+    for action in ("start", "advance", "return", "comment"):
+        assert tool_registry.get("request_workflow").mode({"action": action}) == "confirm"
 
 
 def test_every_external_action_tool_requires_confirmation():
@@ -488,21 +495,44 @@ def test_every_external_action_tool_requires_confirmation():
 # Tools that change data but deliberately run without asking. Each one only
 # adds a new analysis record for the user to read and changes nothing that
 # exists; the reason is written next to its registration.
-# query_contracts: a wording question starts a table review that reads each candidate
-# contract (spends tokens) -- the same new-record-only precedent as create_tabular_review.
-NO_CONFIRMATION_BY_DESIGN = {"run_playbook_review", "create_tabular_review", "query_contracts"}
+NO_CONFIRMATION_BY_DESIGN = {"playbook_review:redline=False", "tabular_review:action=create"}
+# The read actions of tools that also act: they change nothing, so they neither ask nor replay.
+READ_ACTIONS = {"request_workflow:action=list_options", "contract_versions:action=list",
+                "contract_versions:action=compare", "review_suggestions:action=list",
+                "contract_comments:action=list", "tabular_review:action=read",
+                "get_approval_chain:action=view", "decide_renewal:action=recommend",
+                "notice_deadlines_and_hearings:action=list"}
+
+
+def _calls(spec):
+    """Every action (or redline switch) a tool can be called with."""
+    import typing
+
+    fields = spec.input_model.model_fields
+    if "action" in fields:
+        return [("action", a) for a in typing.get_args(fields["action"].annotation)]
+    if "redline" in fields:
+        return [("redline", False), ("redline", True)]
+    return [(None, None)]
 
 
 def test_every_tool_that_changes_data_asks_first_unless_listed():
-    """Safe by default: a non-read-only tool must ask the user before it runs,
-    so a hidden instruction in contract or email text can't trigger it. A new
-    exception has to be added to NO_CONFIRMATION_BY_DESIGN on purpose."""
+    """Safe by default: every action of a non-read-only tool asks the user before it runs, so a
+    hidden instruction in contract or email text can't trigger it. A merged tool's read actions
+    and the new-record-only exceptions are listed here on purpose."""
     from app.ai.tool_registry import tool_registry
     from app.core.enums import AssistantToolCategory
 
-    unconfirmed = {s.name for s in tool_registry.all()
-                   if s.category != AssistantToolCategory.READ_ONLY and not s.requires_confirmation}
-    assert unconfirmed == NO_CONFIRMATION_BY_DESIGN
+    modes: dict[str, set[str]] = {"act": set(), "read": set()}
+    for s in tool_registry.all():
+        if s.category == AssistantToolCategory.READ_ONLY:
+            continue
+        for field, value in _calls(s):
+            mode = s.mode({field: value} if field else {})
+            if mode in modes:
+                modes[mode].add(f"{s.name}:{field}={value}" if field else s.name)
+    assert modes["act"] == NO_CONFIRMATION_BY_DESIGN
+    assert modes["read"] == READ_ACTIONS
 
 
 def test_read_only_tools_never_ask():

@@ -15,6 +15,7 @@ export function buildKpis(p: {
   priority: string; sla: string | null; slaPct: number | null;
   risk: { band: string; unknown: boolean; critical: number; findings: number } | null;
   typeLabel: string; value: string | null; dueDate: string | null; dueNote: string | null; dueLate: boolean;
+  neededBy?: string | null;
 }): Kpi[] {
   const pr = p.priority;
   const slaTone: KpiTone = p.sla === "overdue" ? "red" : p.sla === "at_risk" ? "amber" : "green";
@@ -23,7 +24,10 @@ export function buildKpis(p: {
   const riskTone: KpiTone = !rk || rk.unknown ? "grey" : rk.band === "high" ? "red" : rk.band === "medium" ? "amber" : "green";
   return [
     { key: "priority", label: "Priority", value: pr, sub: "How urgent it is", tone: pr === "Critical" ? "red" : pr === "High" ? "amber" : pr === "Low" ? "green" : "ind", icon: ICONS.priority, go: "Request details", hint: "See the request" },
-    { key: "due", label: "Due date", value: p.dueDate ?? "No date set", sub: p.dueNote ?? undefined, tone: p.dueLate ? "red" : "ind", icon: ICONS.due, go: "Your decision", hint: "Go to the decision" },
+    // The requester's date, when they gave one; the SLA is Legal's own clock and is named as such.
+    p.neededBy
+      ? { key: "due", label: "Needed by", value: p.neededBy, sub: p.dueDate ? `Legal response due ${p.dueDate}` : undefined, tone: p.dueLate ? "red" : "ind", icon: ICONS.due, go: "Request details", hint: "See the dates" }
+      : { key: "due", label: "Legal response due", value: p.dueDate ?? "No date set", sub: p.dueNote ?? undefined, tone: p.dueLate ? "red" : "ind", icon: ICONS.due, go: "Your decision", hint: "Go to the decision" },
     { key: "time", label: "Time", value: slaWord, sub: p.slaPct != null ? `${Math.round(p.slaPct)}% of the time used` : undefined, tone: slaTone, icon: ICONS.time, go: "Workflow", hint: "See the steps" },
     { key: "risk", label: "Overall risk", value: !rk ? "No contract yet" : rk.unknown ? "Not reviewed" : rk.band.charAt(0).toUpperCase() + rk.band.slice(1), sub: rk && !rk.unknown ? `${rk.critical} critical · ${rk.findings} findings` : undefined, tone: riskTone, icon: ICONS.risk, go: "AI risk review", hint: "See the findings" },
     { key: "value", label: "Deal value", value: p.value ?? "Not stated", sub: p.value ? "As stated by the requester" : undefined, tone: "sky", icon: ICONS.value, go: "Request details", hint: "See the details" },

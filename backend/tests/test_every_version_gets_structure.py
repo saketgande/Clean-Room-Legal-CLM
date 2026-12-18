@@ -139,10 +139,9 @@ def test_restore_copies_the_clause_tree_and_is_analysed(contract):
         db.close()
 
 
-def test_signed_copy_and_replicate_get_the_clause_tree(contract):
-    """Signed copies (7 of 7 in the dev DB) and replicas had no elements at all."""
-    from app.ai.tool_registry import ContractHandleInput
-    from app.ai.tool_runtime import tool_runtime
+def test_a_signed_copy_gets_the_clause_tree(contract):
+    """Signed copies (7 of 7 in the dev DB) had no elements at all. (Replicating a version is no longer an
+    Ask Aegis tool.)"""
     from app.auth.models import User
     from app.signatures.service import SignaturesService
 
@@ -155,10 +154,6 @@ def test_signed_copy_and_replicate_get_the_clause_tree(contract):
             user=user, contract=k, base_version=db.get(ContractVersion, contract.v_b))
         db.commit()
         _assert_copied(db, donor, signed.id)
-        out = tool_runtime._replicate_contract_version(
-            db, payload=ContractHandleInput(contract_id=contract.id), user=user, session_id="test")
-        db.commit()
-        _assert_copied(db, donor, out["contract_version_id"])
     finally:
         db.close()
 

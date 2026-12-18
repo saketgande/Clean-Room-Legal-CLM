@@ -14,7 +14,7 @@ import re
 import uuid
 
 from fastapi import HTTPException, status
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -73,6 +73,18 @@ def planned_approvals(db: Session, *, org_id: str, steps: list, request: IntakeR
 # step would replace it if steps sit waiting too long.
 _REVIEW_WAIT_SECONDS = 600  # keep equal to contracts.auto_review.STALL_SECONDS (a test checks)
 _INTERRUPTED_REVIEW_NOTE = "The AI review didn't finish — it was interrupted. Retry it, or review the contract yourself."
+
+
+def _suggested_changes(db: Session, contract) -> int:
+    """Tracked changes on the current version still waiting for a decision."""
+    from app.contract_files.models import ContractEdit
+
+    if not getattr(contract, "current_authoritative_version_id", None):
+        return 0  # no version, nothing to decide
+    return db.scalar(select(func.count()).select_from(ContractEdit).where(
+        ContractEdit.org_id == contract.org_id, ContractEdit.contract_id == contract.id,
+        ContractEdit.contract_version_id == contract.current_authoritative_version_id,
+        ContractEdit.status == "proposed")) or 0
 
 
 def _review_state_or_none(db: Session, contract) -> dict | None:
@@ -278,16 +290,22 @@ def _used_for_rank(criteria: dict | None, request: IntakeRequest) -> int | None:
     keep the litigation assessment and its workflow (decided 2026-10-05)."""
     fv = request.field_values or {}
     form_of_request = fv.get("request_form")
+    answer = str(fv.get("agreement_type") or "").strip().lower()
     if not form_of_request:
         from app.intake.agents import LITIGATION_SUPPORT
+        from app.intake.chat_filing import implied_form
         from app.intake.litigation_agent import is_litigation
 
         pinned = _used_for_types(criteria)
         label = (request.type_label or "").strip()
         if pinned and label.lower() in pinned and (label == LITIGATION_SUPPORT or not is_litigation(request)):
             return 1
-        return None
-    answer = str(fv.get("agreement_type") or "").strip().lower()
+        # A chat request labelled "New agreement · NDA" is the New agreement form's NDA, without the
+        # form's every field: it rides the workflow the admin set up for NDAs, not none at all.
+        form_of_request, kind = implied_form(label)
+        if form_of_request is None:
+            return None
+        answer = answer or kind.lower()
     best = None
     for form, agreement in _used_for(criteria):
         if form != form_of_request:
@@ -481,6 +499,11 @@ def cancel_runs_for_request(db: Session, *, request_id: str, org_id: str, actor_
             WorkflowRun.status.in_(("running", "waiting")),
         )
     ).all()
+    # The session does not autoflush, so a run that just finished in memory (the last step
+    # done, which is what closes the request) still matches "running" in the database. Its
+    # in-memory status is the truth: cancelling it recorded every finished contract workflow
+    # as cancelled ("Workflow cancelled" on a signed request).
+    runs = [run for run in runs if run.status in ("running", "waiting")]
     if not runs:
         return 0
     for run in runs:
@@ -1041,6 +1064,21 @@ async def _execute_step(db: Session, *, run: WorkflowRun, step: dict, sr: Workfl
                 ):
                     return "yield"  # still waiting on the background playbook review
                 risk = contract_risk(db, contract)
+                if (sr is not None and risk.get("playbook_id") and not risk.get("playbook_run_ids")
+                        and not (contract.metadata_json or {}).get("auto_review_pending")
+                        and not (sr.result or {}).get("review_job_id")):
+                    # Only drafted contracts, counterparty revisions and accepted edits are reviewed on their own.
+                    # A document uploaded (in Ask Aegis or the CLM) never was, so this step found "never reviewed"
+                    # and escalated with no redlines (REQ-10410). Start the review once, then wait for it as above;
+                    # a review that fails is not started again, which would pay on every tick.
+                    from app.contracts.auto_review import retry_review
+
+                    started = retry_review(db, contract=contract, actor=actor, by_workflow=True)
+                    if started["status"] in ("queued", "already_running"):
+                        sr.result = {**(sr.result or {}), "review_job_id": started["job_id"]}
+                        sr.updated_at = utcnow()  # the wait above counts from now
+                        db.commit()
+                        return "yield"
                 band = risk["band"]
                 # Still flagged past the wait: the review didn't finish. Say that, instead of "never
                 # reviewed" (which reads as if nobody asked), and let the page offer "Retry review".
@@ -1068,6 +1106,7 @@ async def _execute_step(db: Session, *, run: WorkflowRun, step: dict, sr: Workfl
                         ),
                         "note": risk["note"],
                         "top_drivers": risk["drivers"][:3],
+                        "suggested_changes": _suggested_changes(db, contract),
                     }
                     if interrupted:
                         sr.result["review_state"] = "interrupted"
@@ -1210,6 +1249,15 @@ async def _execute_step(db: Session, *, run: WorkflowRun, step: dict, sr: Workfl
                 else:
                     why = f"AI confidence {conf} < {thr}"
                 base = f"{why} — escalated to {who}"
+                res = sr.result if isinstance(sr.result, dict) else {}
+                if res.get("source") == "playbook_review" and res.get("risk_band") not in (None, "unknown"):
+                    # The review ran: say what it found, not only the confidence sum, or the step reads as
+                    # if the AI did nothing before handing over (REQ-10410).
+                    n = res.get("suggested_changes") or 0
+                    changes = f"; {n} suggested change{'s' if n != 1 else ''} are on the contract" if n else ""
+                    sr.note = (f"AI review done: {res.get('summary')}{changes}. {str(res['risk_band']).capitalize()} "
+                               f"risk, so it doesn't pass on its own — passed to {who} to decide.")
+                    return "wait"
                 # A branch may have already left a more specific explanation in
                 # sr.result (e.g. "risk score not ready in time" for the contract
                 # review fallback) — surface it instead of only the generic number.
@@ -1242,6 +1290,8 @@ async def _execute_step(db: Session, *, run: WorkflowRun, step: dict, sr: Workfl
         # the requester to upload their own NDA. Only fast-lane auto-drafts.
         req = db.get(IntakeRequest, run.request_id)
         path = str(((req.field_values or {}).get("draft_path")) or cfg.get("mode") or "fast_lane").lower()
+        if (req.field_values or {}).get("paper") == "Their paper":
+            path = "attach"  # their document is the contract; our template never stands in for it
         if path not in ("custom", "attach"):
             from app.intake.drafting import resolve_doc_type, template_skip
 

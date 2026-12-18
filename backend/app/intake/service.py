@@ -51,6 +51,7 @@ from app.intake.constants import (
     TERMINAL_STATUSES,
 )
 from app.intake.models import (
+    IntakeComment,
     IntakeHandoff,
     IntakeRequest,
     IntakeTask,
@@ -718,13 +719,13 @@ class IntakeService:
         return db.scalars(select(WorkflowRun).where(WorkflowRun.request_id == r.id)
                           .order_by(WorkflowRun.created_at.desc())).first()
 
-    def _contract_title(self, contract_id: str | None) -> str | None:
+    def _contract_facts(self, contract_id: str | None) -> tuple[str | None, str | None]:
         from app.contracts.models import Contract
         c = self.db.get(Contract, contract_id) if contract_id else None
-        return c.title if c else None
+        return (c.title, c.lifecycle_stage) if c else (None, None)
 
-    def _visible_contracts(self, viewer: User, contract_ids: set[str]) -> dict[str, str]:
-        """{contract id: title} for the contracts this viewer may open, in ONE query for the
+    def _visible_contracts(self, viewer: User, contract_ids: set[str]) -> dict[str, tuple[str, str]]:
+        """{contract id: (title, lifecycle stage)} for the contracts this viewer may open, in ONE query for the
         owner / creator / admin / granted ones (the contract list's own filter); none at all
         without ``contract:read`` (as the counterparty read does). The rest get the contract
         page's other two doors, silently (no access.denied row): not sealed off by a wall or
@@ -742,10 +743,10 @@ class IntakeService:
 
         if not contract_ids or not has_permission(viewer.permission_values, "contract:read"):
             return {}
-        rows = self.db.execute(select(Contract.id, Contract.title).where(
+        rows = self.db.execute(select(Contract.id, Contract.title, Contract.lifecycle_stage).where(
             Contract.id.in_(contract_ids), Contract.deleted_at.is_(None),
             accessible_contract_filter(viewer))).all()
-        out = {cid: title for cid, title in rows}
+        out = {cid: (title, stage) for cid, title, stage in rows}
         rest = contract_ids - out.keys()
         if rest:
             access = ContractAccessService(self.db)
@@ -757,7 +758,7 @@ class IntakeService:
                     continue
                 if (access._is_pending_approver(contract=c, user=viewer)
                         or access._is_workflow_assignee(contract=c, user=viewer)):
-                    out[c.id] = c.title
+                    out[c.id] = (c.title, c.lifecycle_stage)
         return out
 
     def contract_hidden_from(self, viewer: User, r: IntakeRequest) -> bool:
@@ -771,7 +772,7 @@ class IntakeService:
         return [self.serialize_request(r, viewer, visible=visible) for r in rows]
 
     def serialize_request(self, r: IntakeRequest, viewer: User | None = None, *,
-                          visible: dict[str, str] | None = None) -> dict:
+                          visible: dict[str, tuple[str, str]] | None = None) -> dict:
         """``viewer`` (else the user ``get_request`` loaded the row for) decides whether the
         contract id/title show: a contract the viewer may not open reads as no contract at all.
         Only gmail_sync's system re-serialize and the module-level wrapper have no viewer and
@@ -780,12 +781,13 @@ class IntakeService:
 
         viewer = viewer or getattr(r, "_viewer", None)
         if viewer is None:
-            contract_id, contract_title = r.contract_id, self._contract_title(r.contract_id)
+            contract_id = r.contract_id
+            contract_title, contract_stage = self._contract_facts(r.contract_id)
         else:
             if visible is None:
                 visible = self._visible_contracts(viewer, {r.contract_id} if r.contract_id else set())
             contract_id = r.contract_id if r.contract_id in visible else None
-            contract_title = visible.get(contract_id) if contract_id else None
+            contract_title, contract_stage = visible[contract_id] if contract_id else (None, None)
         return {
             "id": r.id,
             "ref": r.ref,
@@ -822,6 +824,8 @@ class IntakeService:
             "handoff_user_id": r.handoff_user_id,
             "contract_id": contract_id,
             "contract_title": contract_title,
+            # Where the contract is now (a signed request is closed, but its contract is Active).
+            "contract_stage": contract_stage,
             "workflow": _workflow(r, self._latest_run(r)),
             "created_at": _iso(r.created_at),
             "filed_by_agent": r.filed_via_api_key_id is not None,
@@ -1072,8 +1076,11 @@ class IntakeService:
     def create_request(self, *, actor: User, payload, request_id: str | None = None,
                        conversation: list | None = None, defer_triage: bool = False,
                        external_message_id: str | None = None,
-                       auth: AuthContext | None = None) -> dict:
+                       auth: AuthContext | None = None, contract_id: str | None = None) -> dict:
         """File a request.
+
+        ``contract_id`` (callers check access first) links a document already in the CLM before the
+        workflow starts, so its first step reads it.
 
         ``external_message_id`` is a channel's idempotency key and MUST be set here
         rather than stamped on afterwards: the row is committed inside this
@@ -1142,7 +1149,7 @@ class IntakeService:
             status="open", stage="new",
             sla_hours=settings.intake_default_sla_hours,
             external_message_id=external_message_id,
-            counterparty_id=counterparty_id, legal_entity_id=legal_entity_id,
+            counterparty_id=counterparty_id, legal_entity_id=legal_entity_id, contract_id=contract_id,
             submitted_at=now, handoff_holder="queue", conversation=conversation,
             stage_timestamps=[{"stage": "new", "at": now.isoformat()}],
             created_by_user_id=actor.id, updated_by_user_id=actor.id,
@@ -2224,6 +2231,7 @@ class IntakeService:
         if r.status == "closed":
             raise HTTPException(409, "Request is closed — file a follow-up")
         before = {"stage": r.stage, "priority": r.priority, "work_status": r.work_status}
+        before_description = r.description
         stored = dict(r.field_values or {})
         for attr in ("priority", "department", "description", "work_status"):
             val = getattr(payload, attr, None)
@@ -2259,9 +2267,117 @@ class IntakeService:
                             before=before, after={"priority": r.priority, "work_status": r.work_status})
         self._record_deliverables_change(actor=actor, r=r, stored=stored, request_id=http_request_id)
         self._record_answer_changes(actor=actor, r=r, stored=stored, request_id=http_request_id)
+        changed = (r.field_values or {}) != stored or (payload.description is not None
+                                                        and payload.description != before_description)
+        retriaged = changed and self._retriage_held(r, actor)
         db.commit()
         db.refresh(r)
+        if retriaged:
+            self._autostart_if_ready(r, actor)
         return self.serialize_request(r, actor)
+
+    def can_edit_answers(self, actor: User, r: IntakeRequest) -> bool:
+        """The legal team (intake:update), or the person who raised this request: they are the one who
+        knows the answers to its missing info, and before this only someone with edit rights could save them."""
+        from app.core.rbac import has_permission
+
+        return (r.requester_user_id == actor.id or is_org_admin(actor)
+                or has_permission(actor.permission_values, "intake:update"))
+
+    def answer_request(self, *, actor: User, request_id: str, field_values: dict | None = None,
+                       missing_info_answers: dict | None = None, description: str | None = None,
+                       http_request_id: str | None = None) -> dict:
+        """Add answers to a request: merged into its field values (nothing named is wiped), its missing-info
+        answers, and optionally a new description. Only answers: stage, priority, owner and work status stay
+        with the legal team's PATCH. The requester may do this on their own request without edit rights."""
+        r = self.get_request(user=actor, request_id=request_id)
+        if not self.can_edit_answers(actor, r):
+            raise HTTPException(403, "Only the person who raised this request or the legal team can answer it")
+        if r.status == "closed":
+            raise HTTPException(409, "Request is closed — file a follow-up")
+        stored = dict(r.field_values or {})
+        fv = {**stored, **(field_values or {})}
+        if missing_info_answers:
+            fv["missing_info_answers"] = {**(stored.get("missing_info_answers") or {}),
+                                          **{str(k): str(v) for k, v in missing_info_answers.items()
+                                             if str(v or "").strip()}}
+        if fv == stored and description is None:
+            return self.serialize_request(r, actor)  # the same answers again: nothing to change
+        from app.intake.schemas import RequestUpdate
+
+        return self.update_request(actor=actor, request_id=r.id, http_request_id=http_request_id,
+                                   payload=RequestUpdate(field_values=fv if fv != stored else None,
+                                                         description=description))
+
+    def _retriage_held(self, r: IntakeRequest, actor: User) -> bool:
+        """Re-read a free-text request that triage held for missing info, now that its answers or
+        description changed. Without this the "Needs info" warning stayed forever and the workflow never
+        started, however much the requester added. Form requests are decided by their form (never held),
+        so they are not re-read: that would only spend a model call. Caller commits."""
+        from app.intake import triage_agent
+
+        at = dict(r.ai_triage or {})
+        if triage_agent.form_key(r) or not at.get("needs_info"):
+            return False
+        before = (at.get("understanding") or {}).get("missing_info") or []
+        result = triage_agent.triage(self.db, r)
+        if not isinstance(result.get("understanding"), dict):
+            # The keyword fallback (mock or AI down) judges no completeness: keep the old list, less
+            # what has since been answered, rather than holding the request on a list nobody re-read.
+            result["understanding"] = dict(at.get("understanding") or {})
+            result = triage_agent.drop_answered(r, result)
+            result["needs_info"] = bool(result["understanding"].get("missing_info"))
+        at.update(result)
+        r.ai_triage = at  # reassign so SQLAlchemy tracks the JSON change
+        after = (at.get("understanding") or {}).get("missing_info") or []
+        write_timeline_event(
+            self.db, org_id=r.org_id, resource_type="intake_request", resource_id=r.id,
+            event_type="intake.retriaged", actor_user_id=actor.id,
+            title="Missing info cleared" if not at.get("needs_info") else "Missing info re-checked",
+            details={"missing_before": before, "missing_after": after})
+        return True
+
+    def _autostart_if_ready(self, r: IntakeRequest, actor: User) -> None:
+        """Start the "Used for" workflow once nothing is missing, unless one already runs."""
+        if (r.ai_triage or {}).get("needs_info") or self._latest_run(r) is not None:
+            return
+        self._maybe_autostart_workflow(r, actor)
+
+    # ---- comments on the request itself --------------------------------------
+
+    def serialize_comment(self, c: IntakeComment) -> dict:
+        return {"id": c.id, "request_id": c.request_id, "body": c.body, "visibility": c.visibility,
+                "author_user_id": c.created_by_user_id, "author": self._user_label(c.created_by_user_id),
+                "created_at": c.created_at}
+
+    def list_comments(self, *, actor: User, request_id: str, limit: int | None = None) -> list[dict]:
+        r = self.get_request(user=actor, request_id=request_id)
+        q = (select(IntakeComment)
+             .where(IntakeComment.org_id == r.org_id, IntakeComment.request_id == r.id)
+             .order_by(IntakeComment.created_at.desc()))
+        rows = self.db.scalars(q.limit(limit) if limit else q).all()
+        return [self.serialize_comment(c) for c in reversed(rows)]  # oldest first, as a thread reads
+
+    def add_comment(self, *, actor: User, request_id: str, body: str,
+                    http_request_id: str | None = None) -> dict:
+        db = self.db
+        r = self.get_request(user=actor, request_id=request_id)
+        text = (body or "").strip()
+        if not text:
+            raise HTTPException(422, "A comment needs some text")
+        c = IntakeComment(org_id=r.org_id, request_id=r.id, body=text[:5000], visibility="internal",
+                          created_by_user_id=actor.id, updated_by_user_id=actor.id)
+        db.add(c)
+        db.flush()
+        write_audit_log(db, action="intake.comment_added", resource_type="intake_request", resource_id=r.id,
+                        org_id=r.org_id, actor_user_id=actor.id, request_id=http_request_id,
+                        after={"comment_id": c.id})
+        write_timeline_event(db, org_id=r.org_id, resource_type="intake_request", resource_id=r.id,
+                             event_type="intake.comment_added", title="Comment added", actor_user_id=actor.id,
+                             request_id=http_request_id, details={"comment_id": c.id, "body": text[:300]})
+        db.commit()
+        db.refresh(c)
+        return self.serialize_comment(c)
 
     def _record_deliverables_change(self, *, actor: User, r: IntakeRequest, stored: dict,
                                     request_id: str | None) -> None:

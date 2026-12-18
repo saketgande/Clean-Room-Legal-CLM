@@ -133,17 +133,14 @@ export function itemsFromMessages(messages: Pick<AssistantMessage, "id" | "role"
 
 const LABELS: Record<string, [string, string]> = {
   read_contract: ["Reading the contract", "Read the contract"],
-  find_in_contract: ["Searching the contract", "Searched the contract"],
-  list_contract_versions: ["Checking the versions", "Checked the versions"],
-  compare_contract_versions: ["Comparing the versions", "Compared the versions"],
-  get_contract_status: ["Checking the stage and what is left", "Checked the stage and what is left"],
-  list_contract_suggestions: ["Checking the open suggestions", "Checked the open suggestions"],
+  contract_versions: ["Checking the versions", "Checked the versions"],
+  get_contract_overview: ["Checking the stage and what is left", "Checked the stage and what is left"],
+  review_suggestions: ["Checking the suggestions", "Checked the suggestions"],
   edit_contract: ["Drafting suggested changes", "Drafted suggested changes"],
   redraft_contract: ["Redrafting the contract", "Redrafted the contract"],
-  redline_against_playbook: ["Redlining against the playbook", "Redlined against the playbook"],
-  run_playbook_review: ["Reviewing against the playbook", "Reviewed against the playbook"],
+  playbook_review: ["Reviewing against the playbook", "Reviewed against the playbook"],
   advance_contract_stage: ["Moving the contract", "Moved the contract"],
-  add_contract_comment: ["Adding a comment", "Added a comment"],
+  contract_comments: ["Checking the comments", "Checked the comments"],
   ask_contract_brain: ["Looking through the contract", "Looked through the contract"],
 };
 
@@ -157,8 +154,8 @@ export function toolLabel(name: string, status: ToolStatus): string {
   return status === "done" ? sentence : `${sentence}…`;
 }
 
-const SUGGESTION_TOOLS = new Set(["edit_contract", "redraft_contract", "redline_against_playbook", "list_contract_suggestions"]);
-const STAGE_TOOLS = new Set(["advance_contract_stage", "get_contract_status"]);
+const SUGGESTION_TOOLS = new Set(["edit_contract", "redraft_contract", "playbook_review", "review_suggestions"]);
+const STAGE_TOOLS = new Set(["advance_contract_stage", "get_contract_overview"]);
 
 export type ChatShortcut = "review" | "lifecycle";
 

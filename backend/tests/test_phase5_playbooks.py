@@ -94,15 +94,15 @@ def test_playbook_review_ai_skill_is_registered():
 
 
 def test_phase5_assistant_tools_are_enabled_with_expected_policies():
-    review = tool_registry.get("run_playbook_review")
-    redline = tool_registry.get("redline_against_playbook")
+    """One playbook_review tool: a review runs without asking (a new run to read), a redline asks first and also
+    needs contract:redline."""
+    review = tool_registry.get("playbook_review")
 
     assert review.enabled_by_default is True
     assert review.required_permission == "playbook:run"
-    assert review.requires_confirmation is False
-    assert redline.enabled_by_default is True
-    assert redline.required_permission == "contract:redline"
-    assert redline.requires_confirmation is True
+    assert review.mode({"redline": False}) == "act" and review.extra_permission({"redline": False}) is None
+    assert review.mode({"redline": True}) == "confirm"
+    assert review.extra_permission({"redline": True}) == "contract:redline"
 
 
 def test_phase5_rest_paths_enforce_contract_access_and_redline_permission():

@@ -23,6 +23,9 @@ class BrokenFlushSession:
     def scalar(self, _stmt):
         return self.job
 
+    def scalars(self, _stmt):
+        return []  # no legal entities of our own: the metadata job's "which side is ours" lookup
+
     def get(self, _model, _key):
         if self.broken:
             raise PendingRollbackError("rolled back due to a previous exception during flush")
@@ -43,7 +46,7 @@ def test_failed_flush_marks_job_failed_instead_of_stuck_running(monkeypatch):
     """Without a rollback in the except block the FAILED write raised
     PendingRollbackError, so the job stayed RUNNING and never retried."""
     job = SimpleNamespace(
-        id="job-1", job_type="metadata_extraction", resource_id="k-1", status=JobStatus.QUEUED,
+        id="job-1", org_id="org-1", job_type="metadata_extraction", resource_id="k-1", status=JobStatus.QUEUED,
         started_at=None, finished_at=None, attempt_count=0, progress=0, metadata_json={},
         error_message=None, error_stack=None,
     )
@@ -72,7 +75,7 @@ def test_a_job_that_starts_running_again_shows_no_old_failure(monkeypatch):
     from app.ai.outcomes import Outcome, failure_payload
 
     job = SimpleNamespace(
-        id="job-2", job_type="metadata_extraction", resource_id="k-1", status=JobStatus.FAILED,
+        id="job-2", org_id="org-1", job_type="metadata_extraction", resource_id="k-1", status=JobStatus.FAILED,
         started_at=None, finished_at=None, attempt_count=1, progress=0,
         metadata_json={"keep": 1, "failure": failure_payload(Outcome.TRANSIENT)}, error_message="old", error_stack=None,
     )

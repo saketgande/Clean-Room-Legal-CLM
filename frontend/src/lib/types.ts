@@ -197,6 +197,8 @@ export interface IntakeRequest {
   parties?: IntakeParty[];
   handoff_holder: string | null; handoff_user_id: ID | null;
   contract_id: ID | null; contract_title?: string | null;
+  /** The contract's lifecycle stage (null when there is none or this viewer may not open it). */
+  contract_stage?: string | null;
   workflow: IntakeWorkflowStep[]; created_at: string | null;
   /** True when the request was filed with an API key (an external agent). */
   filed_by_agent?: boolean;
@@ -3244,6 +3246,17 @@ export interface RequestActivityItem {
   tone: "ai" | "stage" | "done" | "plain";
   system: boolean; // hidden until "Show system details"
 }
+/** A comment on an intake request itself (GET/POST /intake/requests/{id}/comments). */
+export interface RequestComment {
+  id: string;
+  request_id: string;
+  body: string;
+  visibility: string;
+  author_user_id: string | null;
+  author: string | null;
+  created_at: string;
+}
+
 export interface RequestActivity {
   items: RequestActivityItem[]; // newest first, at most 500
   truncated: boolean;

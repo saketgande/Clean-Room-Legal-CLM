@@ -708,3 +708,25 @@ def test_an_older_consultancy_request_waits_in_its_workflow_and_is_drafted_once_
     assert second["status"] == "waiting_human"
     (stored,) = disk.files.values()
     assert "Anita Rao and Dev Menon." in stored.decode("utf-8")
+
+
+def test_a_draft_step_on_their_paper_waits_for_their_document_never_drafts_ours(monkeypatch, records):
+    """REQ-10408: an NDA on the other side's paper got OUR template drafted. A draft step on their paper
+    waits for their document, whatever mode the step was built with; no draft of any kind is asked for."""
+    asked = []
+
+    async def draft(db, *, run, mode, actor):
+        asked.append(mode)
+        return SimpleNamespace(id="c-new")
+
+    monkeypatch.setattr(service, "_draft_contract", draft)
+    monkeypatch.setattr(service, "_assign_step", lambda db, run, sr, cfg: None)
+    req = SimpleNamespace(org_id="org-1", type_label="New agreement · NDA", description="", priority="Medium",
+                          department=None, contract_id=None, field_values={"paper": "Their paper"})
+    for mode in ("template", "custom"):
+        sr = _sr(0, "pending")
+        got = asyncio.run(service._execute_step(DB(get=req), run=_run([]),
+                                                step={"type": "clm_draft", "config": {"mode": mode}}, sr=sr,
+                                                actor=ACTOR))
+        assert (got, sr.status) == ("wait", "waiting_human") and "Upload the document" in sr.note
+    assert asked == []

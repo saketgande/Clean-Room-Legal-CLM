@@ -28,7 +28,7 @@ Method:
     Never `npm run lint` — it hangs on an interactive wizard in this repo.
 - For end-to-end checks, the full stack runs with `docker compose up -d`
   (API on :8000 with `/healthz`; frontend on :3000, or :3001 if remapped in
-  `docker-compose.override.yml`). Exercise the running app via the API (curl) —
+  `docker-compose.yml`). Exercise the running app via the API (curl) —
   and note that the frontend has a demo mode that doesn't hit the backend, so
   demo-mode clicks are NOT evidence of backend correctness.
 - Verify the security posture spec'd for the feature: permission-gated endpoints

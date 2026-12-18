@@ -30,10 +30,12 @@ from urllib.parse import urlsplit
 import httpx
 import jwt
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Response, UploadFile, status
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from starlette.datastructures import Headers
 
 from app.contract_files.models import ContractTextSnapshot, ContractVersion, StorageObject
+from app.contracts import auto_review
 from app.core.config import settings
 from app.core.database import utcnow
 from app.core.deps import get_db
@@ -267,6 +269,10 @@ async def contract_saved(
         summary += f" (from v{opened.version_number}; v{current.version_number} existed)"
     upload = UploadFile(io.BytesIO(content), filename=f"{contract.title[:60]}-edited.docx",
                         headers=Headers({"content-type": DOCX}))
+    if _was_reviewed(db, contract):
+        # Their own wording is text no review has seen. Flagged before the version is added, so
+        # the flag is committed with it and clause extraction finds it.
+        auto_review.request_review(contract)
     version = await add_version_from_upload(db, contract=contract, upload=upload, user=user,
                                             change_summary=summary[:240], source=ContractVersionSource.MANUAL_EDIT)
     write_timeline_event(
@@ -277,3 +283,12 @@ async def contract_saved(
     )
     db.commit()
     return {"error": 0}
+
+
+def _was_reviewed(db: Session, contract) -> bool:
+    """Has a playbook review ever run on this contract? A never-reviewed upload is not reviewed
+    just because someone edited it (plain uploads are not auto-reviewed either)."""
+    from app.playbooks.models import PlaybookRun
+
+    return db.scalar(select(PlaybookRun.id).where(
+        PlaybookRun.org_id == contract.org_id, PlaybookRun.contract_id == contract.id).limit(1)) is not None

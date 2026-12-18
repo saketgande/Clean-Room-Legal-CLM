@@ -109,8 +109,8 @@ flag the discrepancy — consistency with the module you're editing beats abstra
 ## Local stack & verification
 
 - Full stack: `docker compose up -d` (postgres+pgvector, redis, migrate, backend :8000,
-  worker, beat, frontend). Dev override gives hot reload; frontend may be remapped to
-  host port 3001 when 3000 is occupied — check `docker-compose.override.yml`.
+  worker, beat, frontend). `docker-compose.yml` is the dev stack (hot reload); production is
+  `deploy/docker-compose.prod.yml`. Frontend may be remapped to host port 3001 — check `docker-compose.yml`.
 - Backend-only iteration: run pytest/ruff/alembic directly; the app's test suite is
   self-contained (mocks on, SQLite where applicable).
 

@@ -11,7 +11,7 @@ import asyncio
 from app.playbooks.models import Playbook, PlaybookDeviation
 from app.playbooks.schemas import PlaybookDecisionCreate
 from app.playbooks.service import MIN_DECIDED_FOR_INSIGHTS, PlaybooksService
-from tests.test_nda_fast_lane import _nda, add_review, add_version, db  # noqa: F401
+from tests.test_contract_risk_band import _nda, add_review, add_version, db  # noqa: F401
 
 
 def test_the_close_issue_post_accepts_fixed():

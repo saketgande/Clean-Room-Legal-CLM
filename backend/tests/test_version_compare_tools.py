@@ -18,19 +18,14 @@ from fastapi import HTTPException
 
 import app.models  # noqa: F401  (register every mapper)
 from app.ai import tool_runtime as tr
-from app.ai.tool_registry import (
-    CompareContractVersionsInput,
-    ListContractVersionsInput,
-    tool_registry,
-)
+from app.ai.tool_registry import ContractVersionsInput, tool_registry
 from app.auth.models import User
 from app.contract_files.models import ContractTextSnapshot
 from app.contracts.service import ContractService
-from app.core.enums import AssistantToolCategory
-from tests import test_nda_fast_lane
-from tests.test_nda_fast_lane import _nda, add_version
+from tests import test_contract_risk_band
+from tests.test_contract_risk_band import _nda, add_version
 
-db = test_nda_fast_lane.db  # the same rolled-back-transaction fixture
+db = test_contract_risk_band.db  # the same rolled-back-transaction fixture
 
 LONG = "\n".join(f"{n}. Clause number {n} stays exactly as it was." for n in range(1, 41))
 
@@ -68,12 +63,12 @@ class Versions:
         return version
 
     def run(self, tool, **fields):
-        payload = (
-            ListContractVersionsInput if tool == "list_contract_versions" else CompareContractVersionsInput
-        )(contract_id=self.contract.id, **fields)
+        """`tool` is the action's old tool name: both are contract_versions now."""
+        action = {"list_contract_versions": "list", "compare_contract_versions": "compare"}.get(tool, tool)
+        payload = ContractVersionsInput(contract_id=self.contract.id, action=action, **fields)
         return asyncio.run(
             tr.tool_runtime._execute_validated(
-                self.db, tool_name=tool, payload=payload, user=self.user, session_id="s-1"
+                self.db, tool_name="contract_versions", payload=payload, user=self.user, session_id="s-1"
             )
         )
 
@@ -92,14 +87,39 @@ def v(db):
 
 # --- the tools exist and are safe to call -----------------------------------
 
-@pytest.mark.parametrize("name", ["list_contract_versions", "compare_contract_versions"])
-def test_the_tools_are_read_only_and_need_the_file_read_permission(name):
-    spec = tool_registry.get(name)
+@pytest.mark.parametrize("action", ["list", "compare"])
+def test_listing_and_comparing_are_reads_that_need_the_file_read_permission(action):
+    spec = tool_registry.get("contract_versions")
 
-    assert spec.category == AssistantToolCategory.READ_ONLY
     assert spec.required_permission == "contract_file:read"  # the permission the version text page needs
-    assert not spec.requires_confirmation
+    assert spec.mode({"action": action}) == "read" and spec.extra_permission({"action": action}) is None
     assert "*" in spec.exposed_session_types
+
+
+def test_restoring_asks_first_and_needs_the_file_update_permission():
+    spec = tool_registry.get("contract_versions")
+
+    assert spec.mode({"action": "restore"}) == "confirm"
+    assert spec.extra_permission({"action": "restore"}) == "contract_file:update"
+
+
+def test_restoring_an_earlier_version_makes_its_text_current_as_a_new_version(v, monkeypatch):
+    """Guards chat restore going around the page's own restore: same new version, same text, same AI re-read."""
+    from app.contract_files.service import ContractFilesService
+
+    monkeypatch.setattr(ContractFilesService, "requeue_contract_ai_jobs", lambda self, **kw: None)
+    out = v.run("restore", version_number=5)
+
+    current = v.db.get(type(v.by_number[5]), v.contract.current_authoritative_version_id)
+    assert out["restored"] is True and current.id not in {x.id for x in v.by_number.values()}
+    assert current.source == "restored" and out["current_version_number"] == current.version_number
+    assert v.db.get(ContractTextSnapshot, current.text_snapshot_id).text == "Term: one year.\nLiability: capped.\nLaw: England."
+
+
+def test_restoring_a_number_that_does_not_exist_lists_what_does(v):
+    out = v.run("restore", version_number=42)
+
+    assert out["restored"] is False and [x["version_number"] for x in out["versions"]] == [5, 6, 7]
 
 
 # --- listing -----------------------------------------------------------------

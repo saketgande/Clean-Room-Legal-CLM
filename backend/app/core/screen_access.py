@@ -121,7 +121,7 @@ def resolve_screen_access(
             screen_code=screen_code, screen_id=None, org_unit_id=org_unit_id, reason="screen_not_found"
         )
 
-    grants = org_access.active_grants_for_user(db, user_id=user.id, org_id=user.org_id, at=at)
+    grants = org_access.acting_grants(db, user=user, at=at)
     user_role_ids = {g.role_id for g in grants}
     if not user_role_ids:
         return _denied(
@@ -195,7 +195,7 @@ def resolve_all_screen_access(
     results are asserted equal in test_screen_access_resolver.py (FR-15)."""
     screens = db.scalars(select(Screen).where(Screen.deleted_at.is_(None))).all()
 
-    grants = org_access.active_grants_for_user(db, user_id=user.id, org_id=user.org_id, at=at)
+    grants = org_access.acting_grants(db, user=user, at=at)
     user_role_ids = {g.role_id for g in grants}
     if not user_role_ids:
         return {}

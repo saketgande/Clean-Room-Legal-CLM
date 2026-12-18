@@ -3,6 +3,7 @@
 // The Overview tab: the request as a labelled sheet, the file it concerns, what just happened and the dates that matter.
 // Presentational only; every row is computed in RequestOverview from data the page already holds.
 
+import Link from "next/link";
 import { CalendarDays, Check, Clock, FileText, History } from "lucide-react";
 import { fmtRelative } from "@/lib/utils";
 import type { IntakeDocument, RequestActivityItem } from "@/lib/types";
@@ -16,6 +17,7 @@ export function OverviewPane(p: {
   docs: IntakeDocument[];
   activity: RequestActivityItem[];
   keyDates: KeyDate[];
+  contractHref?: string | null;
   onTab: (t: "documents" | "activity") => void;
 }) {
   const doc = p.docs[0];
@@ -35,7 +37,8 @@ export function OverviewPane(p: {
           {doc ? (
             <div className="pv"><span className="pvx">{/pdf/i.test(doc.mime_type) ? "PDF" : "DOC"}</span>
               <span className="pvt"><b title={doc.filename}>{doc.filename}</b><small>{doc.mime_type.split("/").pop()} · {kb(doc.size_bytes)}{doc.created_at ? ` · ${fmtRelative(doc.created_at)}` : ""}</small></span></div>
-          ) : <p className="dim ov2-empty">No file attached yet.</p>}
+          ) : p.contractHref ? <p className="ov2-empty"><Link href={p.contractHref} className="lnk">The contract is linked: open it →</Link></p>
+            : <p className="dim ov2-empty">No file attached yet.</p>}
         </div>
         <div className="card tint-emr">
           <div className="ch"><div className="glyph g-emr"><History className="ic" aria-hidden /></div><h2>Latest activity</h2>

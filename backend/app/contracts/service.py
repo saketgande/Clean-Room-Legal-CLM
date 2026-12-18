@@ -39,6 +39,8 @@ _DIFF_MAX_LINES = 4000
 # playbook redline, an assistant edit). The source alone can't say so — the version an
 # accepted batch of edits becomes, and an internal party's negotiation upload, carry the
 # same sources and DO become current. Only proposals pair the source with these methods.
+# The text of a version built by accepting suggested changes (contract_files.routes).
+ACCEPTED_TEXT = "accepted_redline_text"
 _PROPOSAL_KINDS = {
     (ContractVersionSource.USER_REDLINE, "manual_edit_text"),
     (ContractVersionSource.PLAYBOOK_REDLINE, "playbook_redline_text"),
@@ -46,10 +48,14 @@ _PROPOSAL_KINDS = {
 }
 
 
-def same_text_version_ids(db: Session, contract: Contract) -> list[str]:
-    """The current version plus the versions right before it with byte-identical text
-    (a signed copy, a no-op editor save, an unchanged counterparty return), newest first.
-    Work done on any of them — a review, a risk score — was done on the text now current.
+def same_text_version_ids(db: Session, contract: Contract, *, landed: set[str] | None = None) -> list[str]:
+    """The current version plus the versions right before it whose review still covers the
+    current text, newest first: byte-identical text (a signed copy, a no-op editor save, an
+    unchanged counterparty return), or the version a person ACCEPTED suggested changes on
+    (the accepted version is that review's own wording applied: re-reviewing it was paid for
+    an answer the person already gave). Work done on any of them counts for the text now current.
+    A person's own edit after that is new text: the walk stops there. ``landed``, when given,
+    is filled with the ids that sit before an accepted version: their "fixed" findings are in the text.
 
     Consecutive only: the walk stops at the first version whose text differs, skipping
     proposals (never current, so not part of the text's history). A restore of older text
@@ -73,6 +79,7 @@ def same_text_version_ids(db: Session, contract: Contract) -> list[str]:
             ContractTextSnapshot.extraction_method,
             # NULL (no snapshot on either side) is not "same": fail closed.
             (ContractTextSnapshot.text == current_text).label("same"),
+            func.md5(ContractTextSnapshot.text).label("digest"),
         )
         .outerjoin(ContractTextSnapshot, ContractTextSnapshot.id == ContractVersion.text_snapshot_id)
         .where(ContractVersion.org_id == contract.org_id, ContractVersion.contract_id == contract.id)
@@ -80,15 +87,21 @@ def same_text_version_ids(db: Session, contract: Contract) -> list[str]:
     ).all()
     ids = [current_id]
     older = False
+    newer = None  # the last version taken: an accepted one lets the walk past a text change
     for row in rows:
         if row.id == current_id:
-            older = True
+            older, newer = True, row
             continue
         if not older or (row.source, row.extraction_method) in _PROPOSAL_KINDS:
             continue
-        if not row.same:
+        bridged = newer.extraction_method == ACCEPTED_TEXT and row.digest is not None
+        same = row.same if newer.id == current_id else row.digest == newer.digest
+        if not (same or bridged):
             break
+        if landed is not None and (bridged or newer.id in landed):
+            landed.add(row.id)
         ids.append(row.id)
+        newer = row
     return ids
 
 

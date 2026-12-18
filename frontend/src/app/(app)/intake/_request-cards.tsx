@@ -47,14 +47,14 @@ export function PeopleCard(p: {
 
 export function DocumentsCard(p: {
   docs: IntakeDocument[]; contractHref: string | null;
-  contractActions: { docType: string; hasAttachment: boolean; busy: boolean; onIngest: () => void; onDraft: () => void } | null;
+  contractActions: { docType: string; hasAttachment: boolean; busy: boolean; onIngest: () => void; onDraft: (() => void) | null } | null;
   trademark: { busy: boolean; onContinue: () => void } | null;
 }) {
   const a = p.contractActions;
   return (
     <div className="card tint-sky"><div className="ch"><div className="glyph g-sky"><FileText className="ic" aria-hidden /></div><h2>Documents</h2></div><div className="cb"><p className="hint">Files attached to the request, and the contract made from it.</p>
       {p.docs.length === 0 ? (
-        <div className="dempty"><FileText aria-hidden /><span className="dim">No documents attached.</span></div>
+        <div className="dempty"><FileText aria-hidden /><span className="dim">{p.contractHref ? "No files on the request itself; its contract is linked below." : "No documents attached."}</span></div>
       ) : (
         <div className="dgrid">
           {p.docs.map((d) => {
@@ -80,9 +80,10 @@ export function DocumentsCard(p: {
           {a ? (a.hasAttachment ? (
             <>
               <button className="btn pri wide" disabled={a.busy} onClick={a.onIngest}>Use attached as the {a.docType} →</button>
-              <button className="btn wide" disabled={a.busy} onClick={a.onDraft}>Approve &amp; draft fresh</button>
+              {a.onDraft ? <button className="btn wide" disabled={a.busy} onClick={a.onDraft}>Approve &amp; draft fresh</button> : null}
             </>
-          ) : <button className="btn pri wide" disabled={a.busy} onClick={a.onDraft}>Approve &amp; draft the {a.docType} →</button>) : null}
+          ) : a.onDraft ? <button className="btn pri wide" disabled={a.busy} onClick={a.onDraft}>Approve &amp; draft the {a.docType} →</button>
+            : <p className="muted">On their paper: attach their document — it becomes the contract.</p>) : null}
           {p.trademark ? <button className="btn pri wide" disabled={p.trademark.busy} onClick={p.trademark.onContinue}>Continue as Trademark →</button> : null}
           {p.contractHref ? <Link href={p.contractHref} className="btn wide">Open in CLM editor →</Link> : null}
         </div>

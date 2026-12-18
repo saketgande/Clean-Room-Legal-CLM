@@ -100,7 +100,7 @@ EXPOSE 8000
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
 
 # --- Dev stage: runtime + test/lint tooling -------------------------------
-# Selected by docker-compose.override.yml (target: dev) so the documented
+# Selected by docker-compose.yml (target: dev) so the documented
 # `docker compose exec backend python -m pytest` works out of the box. Kept
 # LAST but never the default: the base compose file pins `target: runtime`,
 # so a plain production build never picks this up.

@@ -94,9 +94,9 @@ def finding_from_tool(tool_name: str, result: dict[str, Any]) -> tuple | None:
         if not ans:
             return None
         return ("research", ans, cid, None, result.get("citations"))
-    if tool_name in ("generate_contract_docx", "redraft_contract"):
+    if tool_name in ("draft_contract", "redraft_contract"):
         return ("drafting", f"Drafted a contract ({result.get('title') or 'document'}).", cid, None, None)
-    if tool_name in ("edit_contract", "redline_against_playbook", "run_playbook_review"):
+    if tool_name in ("edit_contract", "playbook_review"):
         n = len(result.get("deviations") or result.get("edits") or [])
         label = "redline" if "contract_version_id" in result else "review"
         return ("review", f"Playbook {label} produced {n} item(s) for review.", cid, None, None)

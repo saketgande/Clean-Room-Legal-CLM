@@ -33,16 +33,18 @@ function useNow(ms = 30_000): number {
   return now;
 }
 const isOpenReq = isOpenRequest;
-/** Where a request is in the contract lifecycle: the step running now, else the furthest step done; no workflow yet is Intake, a closed request is Closed. */
+/** Where a request is in the contract lifecycle: the step running now, else the furthest step done; no workflow yet is Intake.
+ *  A finished request is Closed, unless its contract is Active: signing closes the request, but the contract is in force. */
 export function stageOf(r: IntakeRequest): string {
   const wf = r.workflow ?? [];
   const live = wf.find((s) => s.active);
   if (live) return live.stage;
+  const ended = isOpenReq(r) ? "active" : r.contract_stage === "active" ? "active" : "closed";
   const done = wf.filter((s) => s.done);
-  if (wf.length && done.length === wf.length) return isOpenReq(r) ? "active" : "closed"; // every step finished
+  if (wf.length && done.length === wf.length) return ended; // every step finished
   if (done.length) return done[done.length - 1].stage;
   if (wf.length) return wf[0].stage;
-  return isOpenReq(r) ? "intake" : "closed";
+  return isOpenReq(r) ? "intake" : ended;
 }
 function channelOf(r: IntakeRequest): { key: string; label: string; Icon: LucideIcon } {
   const s = (r.source ?? "").toLowerCase();
@@ -91,9 +93,14 @@ export function dueOf(r: IntakeRequest, filed: string): { date: Date; left: stri
   const t = filed ? new Date(filed).getTime() : NaN;
   if (!Number.isFinite(t) || !(r.sla_hours > 0)) return null;
   const date = new Date(t + r.sla_hours * 3_600_000);
-  const hrs = Math.round((date.getTime() - Date.now()) / 3_600_000);
+  // A finished request's clock stopped when it closed: measured against today it read "38d overdue"
+  // on a signed NDA. It says when it was done instead, and is never shown as late.
+  const done = !isOpenReq(r);
+  const end = done && r.closed_at ? new Date(r.closed_at).getTime() : Date.now();
+  const hrs = Math.round((date.getTime() - end) / 3_600_000);
   const days = Math.round(Math.abs(hrs) / 24);
   const unit = Math.abs(hrs) < 48 ? `${Math.abs(hrs)}h` : `${days}d`;
+  if (done) return { date, late: false, left: !r.closed_at ? "Done" : hrs < 0 ? `Done · ${unit} late` : "Done on time" };
   return { date, late: hrs < 0, left: hrs < 0 ? `${unit} overdue` : `${unit} left` };
 }
 
@@ -204,12 +211,13 @@ export function StageCell({ r }: { r: IntakeRequest }) {
     const done = steps.filter((s) => s.done).length;
     const active = steps.find((s) => s.active);
     const [first, ...rest] = (active?.label ?? "").split(" · ");
-    const phase = !active ? (done === steps.length ? "Complete" : "In progress") : rest.length ? first : (active.stage ?? "Step").replace(/^./, (c) => c.toUpperCase());
-    const stepName = !active ? (done === steps.length ? "All steps finished" : "Waiting to start") : rest.length ? rest.join(" · ") : active.label;
+    const inForce = !active && done === steps.length && r.contract_stage === "active";
+    const phase = inForce ? "Active" : !active ? (done === steps.length ? "Complete" : "In progress") : rest.length ? first : (active.stage ?? "Step").replace(/^./, (c) => c.toUpperCase());
+    const stepName = inForce ? "Signed · contract in force" : !active ? (done === steps.length ? "All steps finished" : "Waiting to start") : rest.length ? rest.join(" · ") : active.label;
     return (
       <div className="stagewrap">
         <div className="stagetop">
-          <span className={`phase stg-${active?.stage ?? "done"}`}>{phase}</span>
+          <span className={`phase stg-${active?.stage ?? (inForce ? "active" : "done")}`}>{phase}</span>
           <span className="stepno">Step {Math.min(done + 1, steps.length)} of {steps.length}</span>
         </div>
         <div className="stagenm">{stepName}</div>

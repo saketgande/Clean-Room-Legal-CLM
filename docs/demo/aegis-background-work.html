@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aegis: background work, made visible (demo)</title>
+<meta name="claude:search" content="A click-through product demo of a contract lifecycle management app that shows the work its AI does in the background. The presenter clicks in the app, the screen dims, and the item being worked on lifts onto a dark stage where large animations show scanning, clause mapping, routing, redlining and cited answers, narrated by one caption line. Five flows: moving a request forward, uploading a contract, request to NDA draft, review and redline, and asking the assistant.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<style>
+/* App tokens: copied from frontend/src/app/globals.css so the establishing shots are the real look. */
+:root{
+  --canvas:#F4F6F9;--surface:#fff;--raised:#F8FAFC;--line:#E5E8EF;--line2:#D3D8E3;--dis:#ADB0B6;--muted:#8A8D95;--ink2:#565A63;--ink3:#3E424B;--ink:#1A1C22;
+  --brand:#3B4AA0;--brand7:#313E88;--brand-soft:#EAECF8;--brand1:#DDE1F4;--brand2:#C6CCEB;--brand4:#7C88C9;--on-brand:#fff;
+  --ok:#1C7A54;--ok-s:#E7F3EC;--warn:#A9720F;--warn-s:#FBF0DD;--bad:#B23A30;--bad-s:#FBE9E7;--info:#2455C4;--info-s:#EAEFFB;--us:#A3410F;--us-s:#FFF0E4;
+  --sh:0 1px 2px rgb(24 26 34/.04);--pop:0 2px 6px rgb(24 26 34/.07),0 14px 34px rgb(24 26 34/.1);
+  --sans:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;--serif:"Source Serif 4",Georgia,"Times New Roman",serif;
+  /* Stage tokens: one AI accent (Ask Aegis's own indigo-to-violet), outcome colours only for results. */
+  --ai1:#7C88FF;--ai2:#B18CFF;--s0:#0A0C18;--s1:#131830;--s2:#1B2140;--sl:rgb(255 255 255/.09);--st:#E8EAF6;--sm:#9AA1C2;--gok:#4BD39A;--gwarn:#F2B35A;--gbad:#FF8A7A;
+  --ease:cubic-bezier(.2,0,0,1);
+  color-scheme:light;
+}
+.dark{--canvas:#141518;--surface:#1C1E23;--raised:#22252B;--line:#272A30;--line2:#34383F;--dis:#444952;--muted:#6E747E;--ink2:#8C929C;--ink3:#A8AEB8;--ink:#E3E6EB;
+  --brand:#8290E6;--brand7:#9AA6EC;--brand-soft:#1F2740;--brand1:#262F4F;--brand2:#333F6A;--brand4:#6C7AC9;--on-brand:#141518;
+  --ok:#42C88C;--ok-s:#14261E;--warn:#E2A854;--warn-s:#2B2114;--bad:#E87A70;--bad-s:#2E1A1A;--info:#7896FA;--info-s:#18203A;--us:#FF9F50;--us-s:#34200E;--sh:0 1px 2px rgb(0 0 0/.3);color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:var(--canvas);color:var(--ink);font:13px/1.45 var(--sans);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit}
+.ic{flex:none;display:block}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+@property --ang{syntax:'<angle>';inherits:false;initial-value:0deg}
+@keyframes ang{to{--ang:360deg}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pop{from{transform:scale(.5);opacity:0}}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}}
+@keyframes hint{0%{opacity:.9;transform:scale(.97)}100%{opacity:0;transform:scale(1.14)}}
+@keyframes bob{50%{transform:translate(-50%,-3px)}}
+@keyframes rip{from{opacity:.9;transform:scale(1)}to{opacity:0;transform:scale(1.6)}}
+@keyframes shim{to{background-position:-200% 0}}
+@keyframes blink{50%{opacity:0}}
+
+/* ======================= the app (establishing shots) ======================= */
+.app{display:grid;grid-template-columns:224px 1fr;height:100vh;transition:transform .8s var(--ease),filter .8s var(--ease);transform-origin:50% 45%}
+body.staged .app{transform:scale(.955);filter:blur(3px) saturate(.6)}
+.rail{background:var(--surface);border-right:1px solid var(--line);padding:12px 10px;display:flex;flex-direction:column;gap:2px}
+.logo{display:flex;align-items:center;gap:10px;padding:4px 6px 14px;font-weight:600;font-size:15px}
+.logo i{width:28px;height:28px;border-radius:8px;background:var(--brand);display:grid;place-items:center;color:var(--on-brand)}
+.nav{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:8px;color:var(--ink3);font-weight:500;border:0;background:none;text-align:left;width:100%;cursor:pointer}
+.nav.on{background:var(--brand-soft);color:var(--brand)}
+.grp{display:flex;align-items:center;padding:14px 8px 6px;font-size:10.5px;letter-spacing:.08em;font-weight:600;color:var(--muted)}
+.main{display:flex;flex-direction:column;min-height:0}
+.top{height:54px;flex:none;display:flex;align-items:center;gap:14px;padding:0 22px}
+.search{flex:0 1 420px;height:34px;border:1px solid var(--line);border-radius:10px;background:var(--surface);display:flex;align-items:center;gap:8px;padding:0 10px;color:var(--dis)}
+.top .r{margin-left:auto;display:flex;align-items:center;gap:14px;color:var(--ink2)}
+.bell{position:relative;background:none;border:0;padding:4px;color:var(--ink2)}
+.bell b{position:absolute;top:-4px;right:-8px;background:var(--bad);color:#fff;font-size:9.5px;font-weight:700;border-radius:99px;padding:1px 4px}
+.av{width:30px;height:30px;border-radius:50%;background:var(--ink);color:var(--surface);display:grid;place-items:center;font-size:11px;font-weight:600;flex:none}
+#view{flex:1;overflow:auto;padding:6px 22px 60px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh)}
+.btn{height:34px;padding:0 13px;border-radius:9px;border:1px solid var(--line2);background:var(--surface);color:var(--ink);font-weight:500;display:inline-flex;align-items:center;gap:7px;cursor:pointer;white-space:nowrap}
+.btn.pri{background:var(--brand);border-color:var(--brand);color:var(--on-brand)}
+.btn[disabled]{opacity:.5}
+.bd{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;padding:2px 7px;border-radius:6px;background:var(--raised);color:var(--ink2);border:1px solid var(--line);white-space:nowrap}
+.bd.ok{background:var(--ok-s);color:var(--ok);border-color:transparent}.bd.warn{background:var(--warn-s);color:var(--warn);border-color:transparent}
+.bd.info{background:var(--info-s);color:var(--info);border-color:transparent}.bd.br{background:var(--brand-soft);color:var(--brand);border-color:transparent}.bd.us{background:var(--us-s);color:var(--us);border-color:transparent}
+.muted{color:var(--muted)}
+.row{display:flex;align-items:center;gap:10px}
+h1{font-size:20px;margin:0;font-weight:600;letter-spacing:-.01em}
+h2{font-size:15px;margin:0;font-weight:600}
+.crumb{color:var(--muted);font-size:12px}
+.sec{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line);font-weight:600}
+.sec .bd{margin-left:auto}
+.head{display:flex;align-items:center;gap:12px;margin:6px 0 14px}
+.head .back{width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center;color:var(--ink2)}
+.head .btn:first-of-type{margin-left:auto}
+.ph-ic{width:36px;height:36px;border-radius:10px;background:var(--brand);color:var(--on-brand);display:grid;place-items:center;flex:none}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+.stack{display:flex;flex-direction:column;gap:16px}
+.life{display:flex;align-items:center;gap:8px;color:var(--ink2);font-weight:500;position:relative}
+.st{display:inline-flex;align-items:center;gap:7px;padding:3px 11px 3px 3px;border-radius:99px;white-space:nowrap;position:relative;transition:background .4s,color .4s}
+.st b{width:17px;height:17px;border-radius:50%;border:1.5px solid var(--line2);display:grid;place-items:center;background:var(--surface)}
+.st.done{color:var(--ink3)}.st.done b{background:var(--ok);border-color:var(--ok);color:#fff}
+.st.cur{background:var(--brand);color:var(--on-brand)}.st.cur b{border-color:var(--on-brand);background:transparent}
+.st.cur b::after{content:"";width:7px;height:7px;border-radius:50%;background:var(--on-brand)}
+.life>i{flex:0 0 24px;height:2px;background:var(--line2);border-radius:2px}.life>i.on{background:var(--ok)}
+.lifecard{padding:12px 16px;margin-bottom:16px}
+.tbl .tr{display:grid;grid-template-columns:2.6fr 1.3fr 1fr 1fr auto;gap:14px;align-items:center;padding:13px 16px;border-top:1px solid var(--line)}
+.tbl .th{font-size:10.5px;font-weight:600;color:var(--muted);letter-spacing:.06em;border-top:0;background:var(--raised);padding:9px 16px;border-radius:12px 12px 0 0}
+.req{display:flex;gap:10px;align-items:center}
+.req .r-ic{width:30px;height:30px;border-radius:8px;background:var(--brand-soft);color:var(--brand);display:grid;place-items:center;flex:none}
+.req b{font-weight:600;display:block}.req small{color:var(--muted);font-size:11.5px}
+.kv{display:grid;grid-template-columns:130px 1fr;gap:10px;padding:10px 16px;border-top:1px solid var(--line)}
+.kv:first-of-type{border-top:0}.kv span{color:var(--muted)}.kv b{font-weight:500}
+.paperlite{background:var(--surface);border:1px solid var(--line);border-radius:6px;box-shadow:var(--pop);padding:30px 44px;font:13.5px/1.6 var(--serif);color:var(--ink)}
+.paperlite p{margin:0 0 9px}.paperlite h3{text-align:center;font-size:14px;margin:0 0 12px}
+.hint{position:relative;z-index:1}
+.hint::after{content:"";position:absolute;inset:-6px;border-radius:13px;border:2px solid var(--brand);animation:hint 1.5s ease-out infinite;pointer-events:none}
+.hint::before{content:attr(data-tip);position:absolute;bottom:calc(100% + 11px);left:50%;transform:translateX(-50%);background:var(--ink);color:var(--surface);font-size:12px;font-weight:600;padding:5px 10px;border-radius:7px;white-space:nowrap;pointer-events:none;animation:bob 1.5s ease-in-out infinite}
+.hint.below::before{bottom:auto;top:calc(100% + 11px)}
+.changed{animation:changed 2.4s var(--ease)}
+@keyframes changed{0%{box-shadow:0 0 0 0 rgb(124 136 255/.0)}20%{box-shadow:0 0 0 4px rgb(124 136 255/.55),0 0 40px rgb(124 136 255/.35)}100%{box-shadow:0 0 0 0 rgb(124 136 255/0)}}
+/* "Show work": the folded trace the flow leaves behind in the app */
+.work{position:relative;display:inline-flex}
+.work>button{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:5px 12px 5px 6px;font-weight:500;color:var(--ink3);cursor:pointer;box-shadow:var(--sh);animation:rise .4s var(--ease)}
+.work .dot{width:20px;height:20px;border-radius:50%;background:linear-gradient(135deg,var(--ai1),var(--ai2));color:#fff;display:grid;place-items:center}
+.wlog{position:absolute;top:calc(100% + 8px);left:0;z-index:30;width:340px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--pop);padding:10px 14px;display:none}
+.work.open .wlog{display:block;animation:rise .25s var(--ease)}
+.wlog li{display:flex;gap:8px;padding:5px 0;color:var(--ink3);font-size:12.5px;border-top:1px solid var(--line)}
+.wlog li:first-child{border-top:0}
+.wlog ol{list-style:none;margin:0;padding:0}
+.wlog .ai{font-size:10px;font-weight:600;color:var(--brand);background:var(--brand-soft);padding:0 5px;border-radius:4px;margin-left:auto;height:16px}
+.wlog .ck{color:var(--ok);margin-top:2px}
+.modal-bg{position:fixed;inset:0;background:rgb(16 18 22/.35);display:grid;place-items:center;z-index:40;animation:rise .25s}
+.modal{width:480px;padding:20px;border-radius:16px;background:var(--surface);box-shadow:0 14px 46px rgb(24 26 34/.18)}
+.drop{margin:14px 0;border:1.5px dashed var(--line2);border-radius:12px;padding:26px;text-align:center;color:var(--ink2);transition:all .3s}
+.drop.over{border-color:var(--brand);background:var(--brand-soft)}
+.fchip{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--raised);text-align:left}
+.fi{width:32px;height:38px;border-radius:5px;background:var(--bad-s);color:var(--bad);display:grid;place-items:center;font-size:9px;font-weight:700;flex:none}
+.fchip b{display:block}.fchip small{color:var(--muted)}
+.del{color:var(--bad);text-decoration:line-through}.ins{color:var(--brand);text-decoration:underline;text-underline-offset:3px}
+.hero{display:flex;flex-direction:column;align-items:center;padding-top:80px;text-align:center}
+.hi{width:46px;height:46px;border-radius:13px;background:linear-gradient(135deg,#5462B3,#7C5CC4);color:#fff;display:grid;place-items:center;box-shadow:0 6px 18px rgb(84 98 179/.35)}
+.hero h1{font-size:34px;letter-spacing:-.02em;margin:6px 0 20px;font-weight:700}
+.composer{width:min(640px,100%);margin:40px auto 0;border:1px solid var(--line);border-radius:16px;background:var(--surface);box-shadow:var(--pop);padding:14px 14px 10px;text-align:left}
+.ta{min-height:46px;font-size:14px;cursor:text}.ta.ph{color:var(--dis)}
+.composer .cb{display:flex;align-items:center;gap:8px}.composer .cb .pri{margin-left:auto}
+.chat{max-width:800px;margin:0 auto;padding-top:16px;display:flex;flex-direction:column;gap:16px}
+.ubub{align-self:flex-end;max-width:540px;background:var(--brand);color:var(--on-brand);padding:10px 14px;border-radius:14px 14px 4px 14px}
+.amsg{display:flex;gap:12px}.amsg .hi{width:28px;height:28px;border-radius:8px;box-shadow:none}
+.answer{font-size:14px;line-height:1.65}.answer p{margin:0 0 8px}.answer ul{margin:0 0 8px;padding-left:18px}
+.cite{display:inline-grid;place-items:center;min-width:17px;height:17px;border-radius:5px;background:var(--brand-soft);color:var(--brand);font:600 10.5px var(--sans);margin:0 2px;vertical-align:1px}
+
+/* ======================= the stage ======================= */
+#stage{position:fixed;inset:0;z-index:50;display:grid;place-items:center;pointer-events:none;color:var(--st);font-family:var(--sans)}
+#stage.on{pointer-events:auto}
+#dim{position:absolute;inset:0;opacity:0;background:radial-gradient(1100px 700px at 50% 46%,rgb(26 31 66/.86),rgb(6 7 15/.95));transition:opacity .7s var(--ease)}
+#stage.on #dim{opacity:1}
+#sTitle{position:absolute;top:22px;left:50%;transform:translateX(-50%);font-size:12.5px;color:var(--sm);opacity:0;transition:opacity .5s;white-space:nowrap}
+#stage.on #sTitle{opacity:1}
+#sBody{position:relative;width:min(1120px,94vw);height:min(660px,calc(100vh - 160px));display:grid;place-items:center}
+#beams{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:3}
+.bm-base{fill:none;stroke:rgb(124 136 255/.22);stroke-width:1.5}
+.bm-pulse{fill:none;stroke:url(#bmg);stroke-width:2.5;stroke-linecap:round;filter:drop-shadow(0 0 6px rgb(124 136 255/.9))}
+.bm-off{opacity:.12;transition:opacity .5s}
+.bm-win{stroke:var(--gok)!important}
+.obj{background:var(--s1);border:1px solid var(--sl);border-radius:18px;box-shadow:0 30px 90px rgb(0 0 0/.55);padding:22px 24px;position:relative;color:var(--st)}
+.obj h3{margin:0 0 4px;font-size:18px;font-weight:600;letter-spacing:-.01em}
+.obj .sub{color:var(--sm);font-size:13px}
+.glow::before{content:"";position:absolute;inset:-1.5px;border-radius:inherit;padding:1.5px;background:conic-gradient(from var(--ang),transparent 0 55%,var(--ai1) 72%,var(--ai2) 86%,transparent 100%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:ang 2.2s linear infinite;pointer-events:none;z-index:4}
+.halo{box-shadow:0 30px 90px rgb(0 0 0/.55),0 0 0 1px rgb(124 136 255/.25),0 0 60px rgb(124 136 255/.22)}
+.sbd{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;padding:3px 9px;border-radius:7px;background:rgb(255 255 255/.07);color:var(--st);white-space:nowrap}
+.sbd.ok{background:rgb(75 211 154/.14);color:var(--gok)}.sbd.warn{background:rgb(242 179 90/.14);color:var(--gwarn)}.sbd.bad{background:rgb(255 138 122/.14);color:var(--gbad)}.sbd.ai{background:rgb(124 136 255/.16);color:#C3C9FF}
+.pop{animation:pop .4s cubic-bezier(.3,1.6,.5,1) both}
+/* the contract page on stage */
+.cam{position:relative;width:640px;max-width:100%;height:100%;overflow:hidden;border-radius:8px;box-shadow:0 40px 100px rgb(0 0 0/.6)}
+.cam.withside{width:600px}
+.page{background:#FCFCFA;color:#24262C;padding:46px 62px 40px;font:15px/1.68 var(--serif);position:relative;will-change:transform}
+.page h4{text-align:center;font-size:16px;letter-spacing:.03em;margin:0 0 4px;font-weight:600}
+.page .ttl{text-align:center;font-size:13px;margin:0 0 18px;opacity:.75}
+.page p{margin:0 0 10px}
+.page.scan{filter:contrast(.9) sepia(.12)}
+.page.scan::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-radial-gradient(circle at 30% 40%,rgb(90 80 60/.06) 0 1px,transparent 1px 3px)}
+.page .ocr:not(.dec){color:transparent;text-shadow:0 0 6px rgb(60 60 60/.6)}
+.page.clear .ocr{color:inherit;text-shadow:none}
+.furn{font:11px var(--sans);color:#8A8D95;display:flex;justify-content:space-between;position:relative}
+.furn.t{margin:-26px -36px 22px}.furn.b{margin:22px -36px -20px}
+.furn .x{position:relative;white-space:nowrap;transition:opacity .5s}
+.furn .x::after{content:"";position:absolute;left:0;top:52%;height:1.5px;width:0;background:#D2483B;transition:width .45s}
+.furn .x.cut::after{width:100%}.furn .x.cut{opacity:.4}
+.ftag{position:absolute;font:600 10.5px var(--sans);color:#B23A30;background:#FBE9E7;padding:1px 7px;border-radius:5px;white-space:nowrap}
+.beam{position:absolute;left:0;right:0;height:110px;top:-110px;pointer-events:none;z-index:3;background:linear-gradient(180deg,transparent,rgb(124 136 255/.08) 55%,rgb(124 136 255/.34));border-bottom:2px solid var(--ai1);box-shadow:0 8px 26px rgb(124 136 255/.55)}
+.cl{position:relative;border-radius:5px;margin:0 -10px 4px;padding:3px 10px;transition:background .4s,box-shadow .4s}
+.cl.box{box-shadow:0 0 0 1.5px rgb(124 136 255/.65);background:rgb(124 136 255/.06)}
+.cl.kid{margin-left:8px}
+.cl .num{position:absolute;left:-40px;top:6px;width:22px;height:22px;border-radius:50%;background:linear-gradient(135deg,var(--ai1),var(--ai2));color:#fff;font:600 10.5px/22px var(--sans);text-align:center}
+.cl.kid .num{left:-58px;opacity:.8}
+.cl .ty{position:absolute;right:-12px;top:-10px;font:600 10.5px var(--sans);padding:1px 7px;border-radius:6px;background:#2B3270;color:#fff;box-shadow:0 4px 12px rgb(0 0 0/.25)}
+mark.k{background:transparent;color:inherit;border-radius:3px;transition:background .3s,box-shadow .3s}
+mark.k.on{background:rgb(124 136 255/.22);box-shadow:0 0 0 2px rgb(124 136 255/.4)}
+.lens{position:absolute;left:44px;right:44px;border:2px solid var(--ai1);border-radius:7px;background:rgb(124 136 255/.07);box-shadow:0 0 30px rgb(124 136 255/.35);pointer-events:none;z-index:2;opacity:0;transition:top .45s var(--ease),height .45s var(--ease),opacity .3s}
+.vd{position:absolute;right:-50px;top:4px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:700 11px var(--sans);color:#fff;z-index:2}
+.vd.ok{background:#1C7A54}.vd.high{background:#C2412F}.vd.md{background:#B07A12}
+.sdel{color:#C2412F;background:linear-gradient(currentColor,currentColor) no-repeat 0 58%/0 1.5px;transition:background-size .55s ease}
+.sdel.on{background-size:100% 1.5px}
+.sins{color:#3B4AA0;text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:3px;background:rgb(124 136 255/.12)}
+.caret{display:inline-block;width:2px;height:1.05em;background:#3B4AA0;vertical-align:-2px;animation:blink .8s steps(1) infinite}
+.ph{display:inline-block;font:600 12px var(--sans);color:#3B4AA0;background:#EAECF8;border:1px dashed #7C88C9;border-radius:5px;padding:0 6px;line-height:1.55}
+.ph.filled{font:600 15px var(--serif);color:inherit;background:rgb(124 136 255/.14);border:0;border-bottom:2px solid #5462B3;border-radius:2px;padding:0 2px}
+/* stage pieces */
+.side{width:340px;flex:none;display:flex;flex-direction:column;gap:12px}
+.splitst{display:flex;gap:28px;align-items:center;width:100%;height:min(660px,calc(100vh - 160px));justify-content:center}
+.splitst>.cam{flex:none}
+.kvs .k{display:grid;grid-template-columns:120px 1fr;gap:10px;padding:9px 0;border-top:1px solid var(--sl);font-size:13.5px}
+.kvs .k:first-of-type{border-top:0}.kvs .k span{color:var(--sm)}.kvs .k b{font-weight:500;color:rgb(255 255 255/.25)}.kvs .k b.on{color:var(--st);animation:rise .35s var(--ease)}
+.bigfile{width:420px;text-align:center;padding:34px}
+.bigfile .doc{width:110px;height:136px;margin:0 auto 18px;border-radius:10px;background:linear-gradient(160deg,#2A3160,#1B2140);border:1px solid var(--sl);display:grid;place-items:center;position:relative;font:700 18px var(--sans);color:#C3C9FF}
+.bigfile .ring{position:absolute;inset:-14px;border-radius:18px;border:2px solid transparent;border-top-color:var(--ai1);border-right-color:var(--ai2);animation:spin 1s linear infinite;opacity:0;transition:opacity .3s}
+.bigfile .ring.on{opacity:1}
+.hex{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:14px 0 6px;font:500 13px var(--sans);font-variant-numeric:tabular-nums}
+.hex span{padding:3px 7px;border-radius:6px;background:rgb(255 255 255/.06);border:1px solid var(--sl)}
+.hex .out{background:rgb(75 211 154/.14);color:var(--gok);border-color:transparent;font-weight:600}
+.chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+.gauge{display:flex;align-items:center;gap:12px;font-size:13px;justify-content:center;margin-top:6px}
+.sbar{height:7px;border-radius:9px;background:rgb(255 255 255/.08);position:relative;width:200px}
+.sbar>i{position:absolute;left:0;top:0;bottom:0;border-radius:9px;width:0;background:linear-gradient(90deg,var(--ai1),var(--ai2));transition:width .9s var(--ease)}
+.sbar .mk{position:absolute;top:-5px;bottom:-5px;width:2px;background:var(--gwarn);border-radius:2px}
+.field{position:relative;width:560px;height:420px}
+.field i{position:absolute;width:7px;height:7px;border-radius:50%;background:var(--ai1);box-shadow:0 0 10px rgb(124 136 255/.8);opacity:0;transition:opacity .3s,transform .9s var(--ease)}
+.field i.on{opacity:.9}
+.field .lbl{position:absolute;font-size:12px;color:var(--sm);transform:translate(-50%,0);white-space:nowrap}
+.gnode{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:8px;font-size:13px;color:var(--st);opacity:0}
+.gnode .n{width:52px;height:52px;border-radius:16px;background:var(--s2);border:1px solid var(--sl);display:grid;place-items:center;color:#C3C9FF}
+.gnode.me .n{width:74px;height:74px;border-radius:20px;background:linear-gradient(135deg,var(--ai1),var(--ai2));color:#fff;box-shadow:0 0 40px rgb(124 136 255/.6)}
+/* ledger / audit chain */
+.ledger{display:flex;align-items:center;gap:0;padding:30px 34px}
+.blk{width:150px;padding:14px;border-radius:14px;background:var(--s2);border:1px solid var(--sl);font-size:12.5px}
+.blk b{display:block;font-size:15px;margin-bottom:4px}.blk span{color:var(--sm);font-variant-numeric:tabular-nums}
+.blk.new{background:linear-gradient(160deg,#2B3270,#1E2350);border-color:rgb(124 136 255/.5);box-shadow:0 0 40px rgb(124 136 255/.35)}
+.lnk{width:34px;height:2px;background:rgb(255 255 255/.18)}.lnk.new{background:linear-gradient(90deg,var(--ai1),var(--ai2))}
+.seal{position:absolute;right:-16px;top:-16px;width:40px;height:40px;border-radius:50%;background:var(--gok);color:#06140D;display:grid;place-items:center;box-shadow:0 6px 18px rgb(0 0 0/.4)}
+/* node graph (workflow) */
+.graph{position:relative;width:100%;height:100%}
+.gn{position:absolute;transform:translate(-50%,-50%);min-width:150px;padding:12px 14px;border-radius:14px;background:var(--s1);border:1px solid var(--sl);box-shadow:0 18px 50px rgb(0 0 0/.45);transition:opacity .5s,transform .5s var(--ease),border-color .4s,box-shadow .4s;z-index:4}
+.gn h5{margin:0;font-size:14px;font-weight:600}.gn small{color:var(--sm);font-size:12px}
+.gn ul{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:5px}
+.gn li{display:flex;gap:7px;align-items:center;font-size:12px;color:var(--sm)}
+.gn.done{border-color:rgb(75 211 154/.45)}
+.gn.lit{border-color:rgb(124 136 255/.8);box-shadow:0 0 0 1px rgb(124 136 255/.4),0 0 50px rgb(124 136 255/.35)}
+.gn.out{opacity:.25;transform:translate(-50%,-50%) scale(.95)}
+.gn.win{border-color:var(--gok);box-shadow:0 0 0 1px rgb(75 211 154/.5),0 0 50px rgb(75 211 154/.3)}
+.mk{width:17px;height:17px;border-radius:50%;border:1.5px dashed rgb(255 255 255/.25);flex:none;display:grid;place-items:center}
+.mk.y{background:var(--gok);border:0;color:#06140D;animation:pop .3s}.mk.n{background:var(--gbad);border:0;color:#1E0806;animation:pop .3s}.mk.w{background:var(--gwarn);border:0;color:#1E1405;animation:pop .3s}
+/* people */
+.people{width:640px}
+.pp{display:grid;grid-template-columns:40px 170px 1fr 110px;gap:14px;align-items:center;padding:12px 6px;border-top:1px solid var(--sl);transition:opacity .45s,background .45s;border-radius:12px}
+.pp:first-of-type{border-top:0}
+.pp .av{width:38px;height:38px;background:var(--s2);color:#C3C9FF;font-size:12px;border:1px solid var(--sl)}
+.pp small{display:block;color:var(--sm);font-size:12px}
+.pp .sbar{width:100%}
+.pp .v{text-align:right;color:var(--sm);font-variant-numeric:tabular-nums;font-size:12.5px}
+.pp.no{opacity:.28}.pp.req b{text-decoration:line-through}
+.pp.yes{background:rgb(124 136 255/.1)}.pp.yes .av{box-shadow:0 0 0 2px var(--s1),0 0 0 4px var(--ai1)}
+.vline{position:absolute;top:0;bottom:0;width:2px;background:var(--gwarn);box-shadow:0 0 14px rgb(242 179 90/.7)}
+.vline span{position:absolute;top:-24px;left:50%;transform:translateX(-50%);font-size:11.5px;color:var(--gwarn);white-space:nowrap;font-weight:600}
+/* lifecycle on stage */
+.slife{display:flex;align-items:center;gap:0;padding:40px 46px;position:relative}
+.sst{display:flex;flex-direction:column;align-items:center;gap:12px;width:96px;font-size:13.5px;color:var(--sm);position:relative}
+.sst b{width:30px;height:30px;border-radius:50%;border:2px solid rgb(255 255 255/.2);display:grid;place-items:center;background:var(--s1);transition:all .45s}
+.sst.done{color:var(--st)}.sst.done b{background:var(--gok);border-color:var(--gok);color:#06140D}
+.sst.cur{color:#fff;font-weight:600}.sst.cur b{border-color:var(--ai1);background:linear-gradient(135deg,var(--ai1),var(--ai2));box-shadow:0 0 0 6px rgb(124 136 255/.18),0 0 30px rgb(124 136 255/.6)}
+.sln{width:46px;height:2px;background:rgb(255 255 255/.14);margin-bottom:28px;position:relative;overflow:hidden}
+.sln.on{background:var(--gok)}
+.comet{position:fixed;z-index:70;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 0 0 5px rgb(124 136 255/.35),0 0 30px 10px rgb(124 136 255/.7);pointer-events:none}
+.ripple{position:absolute;inset:-6px;border-radius:50%;border:2px solid var(--ai1);animation:rip 1s ease-out forwards;pointer-events:none}
+.clock{display:flex;align-items:center;gap:26px;padding:30px 40px}
+.clock svg circle{fill:none;stroke-width:9}
+.clock .fg{stroke:url(#ringg);stroke-linecap:round;transform:rotate(-90deg);transform-origin:center;stroke-dasharray:377;stroke-dashoffset:377;transition:stroke-dashoffset 1.8s var(--ease)}
+/* forms, tickets, timelines */
+.ans{display:grid;grid-template-columns:150px 1fr;gap:14px;padding:10px 12px;border-top:1px solid var(--sl);position:relative;transition:background .3s;border-radius:8px;font-size:13.5px}
+.ans:first-child{border-top:0}.ans span{color:var(--sm)}.ans.read{background:rgb(124 136 255/.12)}
+.note{position:absolute;left:calc(100% + 18px);top:50%;transform:translateY(-50%);width:250px;font-size:12.5px;padding:8px 11px;border-radius:10px;background:rgb(242 179 90/.13);color:var(--gwarn);border:1px solid rgb(242 179 90/.3);animation:rise .35s var(--ease)}
+.ticket{width:640px;display:flex;align-items:center;gap:18px;padding:26px 190px 26px 26px}
+.ticket .ti{width:54px;height:54px;border-radius:14px;background:linear-gradient(135deg,var(--ai1),var(--ai2));display:grid;place-items:center;color:#fff;flex:none}
+.stamp{position:absolute;right:26px;top:50%;font:700 18px var(--sans);color:#C3C9FF;border:3px solid #C3C9FF;border-radius:9px;padding:5px 12px;letter-spacing:.04em;transform:translateY(-50%) rotate(-8deg)}
+.tl{position:relative;width:640px;height:150px}
+.tl .ln{position:absolute;left:0;right:0;top:50px;height:2px;background:rgb(255 255 255/.12)}
+.tl .ln i{position:absolute;inset:0;background:linear-gradient(90deg,var(--ai1),var(--ai2));transform-origin:left;transform:scaleX(0);transition:transform 1.5s var(--ease)}
+.tl .ev{position:absolute;top:40px;transform:translateX(-50%);text-align:center;width:170px;opacity:0;transition:opacity .4s}
+.tl .ev i{display:block;width:22px;height:22px;border-radius:50%;margin:0 auto 12px;background:var(--s1);border:3px solid var(--ai1)}
+.tl .ev.now i{background:linear-gradient(135deg,var(--ai1),var(--ai2));box-shadow:0 0 0 7px rgb(124 136 255/.18)}
+.tl .ev b{display:block;font-size:14px}.tl .ev small{color:var(--sm);font-size:12.5px}.tl .ev.on{opacity:1}
+.rules{width:300px}
+.rules .r{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--sl);font-size:13px;color:var(--sm)}
+.rules .r:first-of-type{border-top:0}
+.rules .r.on{color:var(--st)}
+.issue{border:1px solid var(--sl);border-left:3px solid var(--gbad);border-radius:10px;padding:9px 12px;font-size:12.5px;background:var(--s1);animation:rise .4s var(--ease)}
+.issue.md{border-left-color:var(--gwarn)}.issue b{display:block;margin-bottom:2px}.issue small{color:var(--sm)}
+.meter{display:flex;align-items:center;gap:16px}
+.needle{transition:transform 1.5s cubic-bezier(.3,1.4,.5,1)}
+/* version match */
+.vm{display:grid;grid-template-columns:300px 200px 340px;align-items:start}
+.vm h5{margin:0 0 12px;font-size:13px;color:var(--sm);font-weight:500}
+.vcol{display:flex;flex-direction:column;gap:9px}
+.vb{border:1px solid var(--sl);border-radius:10px;padding:9px 12px;background:var(--s1);font-size:13px;position:relative;animation:rise .4s var(--ease) both}
+.vb em{font-style:normal;color:var(--sm);margin-right:8px;font-variant-numeric:tabular-nums}
+.vb .tg{display:flex;gap:6px;flex-wrap:wrap}.vb .tg:not(:empty){margin-top:7px}
+.vb.silent{border-color:var(--gwarn);box-shadow:0 0 0 1px rgb(242 179 90/.4),0 0 40px rgb(242 179 90/.25)}
+/* Ask Aegis on stage */
+.qpill{position:absolute;top:0;left:50%;transform:translateX(-50%);max-width:720px;padding:14px 20px;border-radius:16px;background:linear-gradient(135deg,#3B4AA0,#5B4BB0);color:#fff;font-size:15px;box-shadow:0 20px 60px rgb(0 0 0/.5);z-index:4;text-align:center}
+.qpill .sweep{position:absolute;inset:0;border-radius:inherit;background:linear-gradient(90deg,transparent,rgb(255 255 255/.4),transparent);transform:translateX(-100%);opacity:0}
+.gate{position:absolute;top:104px;left:50%;transform:translateX(-50%);display:flex;gap:10px;flex-wrap:wrap;justify-content:center;width:760px}
+.gchip{display:inline-flex;align-items:center;gap:7px;font-size:13px;padding:7px 13px;border-radius:99px;border:1px solid var(--sl);background:var(--s1);color:var(--sm);animation:rise .3s var(--ease) both}
+.gchip .s{width:12px;height:12px;border-radius:50%;border:2px solid rgb(124 136 255/.3);border-top-color:var(--ai1);animation:spin .7s linear infinite}
+.gchip.ok{color:var(--gok);border-color:rgb(75 211 154/.35)}
+.qparts{position:absolute;top:104px;left:50%;transform:translateX(-50%);display:flex;gap:10px}
+.qparts span{font-size:13.5px;padding:7px 14px;border-radius:10px;background:rgb(124 136 255/.16);color:#D4D8FF;font-weight:500;animation:pop .4s cubic-bezier(.3,1.6,.5,1) both}
+.lanes{position:absolute;top:230px;left:0;right:0;display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.lane{padding:14px 16px;border-radius:14px}
+.lane .lh{display:flex;align-items:center;gap:8px;font-weight:600;font-size:13.5px}
+.lane .lh .ic{color:#C3C9FF}.lane .lh b{margin-left:auto;font-size:20px;font-variant-numeric:tabular-nums}
+.lane .lc{display:flex;flex-direction:column;gap:4px;margin-top:10px;height:72px;overflow:hidden}
+.lane .lc span{font-size:12px;color:var(--sm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;animation:rise .3s var(--ease)}
+.rank{position:absolute;top:250px;left:50%;transform:translateX(-50%);width:620px;padding:8px 10px}
+.rk{display:grid;grid-template-columns:24px 1fr 150px 40px;gap:12px;align-items:center;padding:8px 10px;font-size:13px;border-radius:9px;transition:opacity .4s,background .3s}
+.rk em{font-style:normal;color:var(--sm);font-variant-numeric:tabular-nums}.rk small{color:var(--sm)}
+.rk .sbar{width:100%;height:5px}.rk.cut{opacity:.22}.rk.reading{background:rgb(124 136 255/.16)}
+.answerbox{position:absolute;top:104px;left:50%;transform:translateX(-50%);width:760px}
+.srcs{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+.src{border:1px solid var(--sl);border-radius:12px;padding:10px 12px;font-size:12px;background:var(--s1);animation:rise .4s var(--ease) both}
+.src b{display:block;font-size:13px}.src small{color:var(--sm)}
+.scite{display:inline-grid;place-items:center;min-width:19px;height:19px;border-radius:6px;background:rgb(124 136 255/.22);color:#D4D8FF;font:600 11px var(--sans);margin:0 2px;vertical-align:1px;animation:pop .3s}
+.sans{font-size:16px;line-height:1.7}.sans p{margin:0 0 10px}.sans ul{margin:0 0 10px;padding-left:20px}
+.sn{background:linear-gradient(var(--gok),var(--gok)) no-repeat 0 100%/0 2px;transition:background-size .5s}.sn.chk{background-size:100% 2px}
+
+/* the one narration line */
+#cap{position:fixed;left:50%;bottom:30px;transform:translate(-50%,20px);z-index:60;display:flex;align-items:center;gap:14px;padding:11px 18px 11px 12px;border-radius:999px;background:rgb(16 19 38/.9);border:1px solid rgb(255 255 255/.1);box-shadow:0 14px 44px rgb(0 0 0/.45);color:var(--st);opacity:0;pointer-events:none;transition:opacity .4s,transform .5s var(--ease);max-width:min(900px,92vw)}
+#cap.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.c-orb{width:24px;height:24px;border-radius:50%;flex:none;background:conic-gradient(from var(--ang),var(--ai1),var(--ai2),rgb(124 136 255/.1),var(--ai1));animation:ang 1.1s linear infinite;-webkit-mask:radial-gradient(circle,transparent 6px,#000 7px);mask:radial-gradient(circle,transparent 6px,#000 7px)}
+#cap.done .c-orb,#cap.warn .c-orb,#cap.bad .c-orb{animation:none;-webkit-mask:none;mask:none;display:grid;place-items:center}
+#cap.done .c-orb{background:var(--gok);color:#06140D}
+#cap.warn .c-orb{background:conic-gradient(var(--gwarn) var(--p,0%),rgb(242 179 90/.2) 0)}
+#cap.bad .c-orb{background:var(--gbad);color:#1E0806}
+.c-txt{display:flex;flex-direction:column;line-height:1.3;min-width:0}
+.c-t{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cap.run .c-t{background:linear-gradient(90deg,#E8EAF6 0 35%,#fff 45%,#B8BFFF 50%,#fff 55%,#E8EAF6 65% 100%) 0 0/200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shim 2.2s linear infinite}
+#cap.warn .c-t{color:var(--gwarn)}#cap.bad .c-t{color:var(--gbad)}
+.c-s{font-size:12.5px;color:var(--sm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:560px}
+.c-ai{font-size:10.5px;font-weight:600;color:#C3C9FF;background:rgb(124 136 255/.18);padding:1px 6px;border-radius:5px;margin-left:8px;vertical-align:2px}
+.c-rail{display:flex;gap:5px;margin-left:6px}
+.c-rail i{width:7px;height:7px;border-radius:50%;background:rgb(255 255 255/.16);transition:background .3s,box-shadow .3s}
+.c-rail i.d{background:var(--ai1)}.c-rail i.a{background:#fff;box-shadow:0 0 0 3px rgb(124 136 255/.4)}
+.c-tm{font-size:12px;color:var(--sm);font-variant-numeric:tabular-nums;width:40px;text-align:right}
+#cap .retry{height:30px;padding:0 12px;border-radius:99px;border:0;background:#fff;color:#14172B;font-weight:600;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+
+/* presenter controls: out of sight until the top edge is hovered or D is pressed */
+#dz{position:fixed;left:0;right:0;top:0;height:14px;z-index:89}
+.dock{position:fixed;left:50%;top:10px;transform:translate(-50%,-140%);z-index:90;display:flex;align-items:center;gap:4px;padding:6px;border-radius:14px;background:#14172B;color:#E3E6EB;box-shadow:0 10px 30px rgb(0 0 0/.35);font-size:12px;transition:transform .35s var(--ease),opacity .35s;opacity:0}
+#dz:hover+.dock,.dock:hover,.dock.show{transform:translate(-50%,0);opacity:1}
+.dock button{background:none;border:0;color:#A8AEB8;padding:6px 10px;border-radius:9px;cursor:pointer;display:flex;align-items:center;gap:6px;font-weight:500;white-space:nowrap}
+.dock button:hover{background:#262A40;color:#fff}.dock button.on{background:#3B4AA0;color:#fff}
+.dock .n{width:18px;height:18px;border-radius:5px;background:#262A40;display:grid;place-items:center;font-size:10.5px}
+.dock button.on .n{background:rgb(255 255 255/.2)}
+.dock .sep{width:1px;height:20px;background:#30344A;margin:0 2px}
+.dock select{background:#262A40;color:#E3E6EB;border:0;border-radius:8px;padding:5px 6px;font:500 12px var(--sans)}
+.dock label{display:flex;align-items:center;gap:5px;color:#8C929C;padding-left:4px}
+.peek{position:fixed;right:16px;bottom:14px;z-index:88;font-size:11.5px;color:var(--muted);opacity:.7}
+body.staged .peek{opacity:0}
+
+@media (max-width:1200px){.dock #scB b{display:none}.dock #scB button.on b{display:inline}#sBody{transform:scale(.86)}}
+@media (max-width:900px){.app{grid-template-columns:1fr}.rail{display:none}.cols{grid-template-columns:1fr}#sBody{transform:scale(.62)}}
+.calm *,.calm *::before,.calm *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.1s!important}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="rail">
+    <div class="logo"><i data-ic="list" data-s="15"></i>Aegis</div>
+    <button class="nav" data-go="4"><span data-ic="message-square"></span>Ask Aegis</button>
+    <button class="nav"><span data-ic="clipboard-check"></span>My Work</button>
+    <button class="nav" data-go="0"><span data-ic="mail"></span>Legal Intake</button>
+    <button class="nav" data-go="1"><span data-ic="file-text"></span>All contracts</button>
+    <div class="grp">LIFECYCLE</div><div class="grp">NOTICES</div><div class="grp">TRADEMARKS</div><div class="grp">AI &amp; KNOWLEDGE</div><div class="grp">ADMIN</div>
+  </aside>
+  <div class="main">
+    <header class="top">
+      <div class="search"><span data-ic="search"></span>Search requests, contracts, counterparties…</div>
+      <div class="r"><span class="bell" id="bell"><span data-ic="bell" data-s="18"></span><b id="bellN">99+</b></span><button class="bell" id="themeBtn" title="Light or dark (T)"><span data-ic="moon" data-s="18"></span></button><div class="row" style="gap:9px"><div class="av">LA</div><div style="line-height:1.2"><b style="font-weight:600;display:block">Local Admin</b><small class="muted">admin</small></div></div></div>
+    </header>
+    <main id="view"></main>
+  </div>
+</div>
+
+<div id="stage" aria-live="polite">
+  <div id="dim"></div>
+  <div id="sTitle"></div>
+  <div id="sBody">
+    <svg id="beams"></svg>
+    <div id="sObj" style="position:absolute;inset:0;display:grid;place-items:center"></div>
+  </div>
+</div>
+<div id="cap"><span class="c-orb"></span><span class="c-txt"><span class="c-t"></span><span class="c-s"></span></span><span class="c-rail"></span><span class="c-tm"></span></div>
+
+<div id="dz"></div>
+<nav class="dock" id="dock" aria-label="Demo controls">
+  <div id="scB" style="display:flex;gap:2px"></div><span class="sep"></span>
+  <button id="replay" title="Replay (R)"><span data-ic="refresh" data-s="14"></span>Replay</button>
+  <label>Speed <select id="speed"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.6">1.6×</option><option value="2.5">2.5×</option></select></label>
+  <label>AI <select id="fail"><option value="off">Works</option><option value="busy">Busy, then retries</option><option value="fail">Fails once</option></select></label>
+  <button id="motion"></button>
+</nav>
+<div class="peek">Space presses the highlighted button · hover the top edge for controls</div>
+<svg width="0" height="0" style="position:absolute"><defs><linearGradient id="ringg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7C88FF"/><stop offset="1" stop-color="#B18CFF"/></linearGradient></defs></svg>
+
+<script>
+/* ============================== icons (lucide paths) ============================== */
+const I={
+ 'sparkles':'<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>',
+ 'check':'<path d="M20 6 9 17l-5-5"/>','x':'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+ 'file-text':'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+ 'message-square':'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+ 'clipboard-check':'<rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>',
+ 'mail':'<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
+ 'search':'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+ 'bell':'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+ 'moon':'<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+ 'chevron-left':'<path d="m15 18-6-6 6-6"/>','chevron-down':'<path d="m6 9 6 6 6-6"/>','chevron-right':'<path d="m9 18 6-6-6-6"/>',
+ 'upload':'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/>',
+ 'shield':'<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
+ 'lock':'<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+ 'users':'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+ 'workflow':'<rect width="8" height="8" x="3" y="3" rx="2"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/><rect width="8" height="8" x="13" y="13" rx="2"/>',
+ 'alert':'<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+ 'refresh':'<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',
+ 'plus':'<path d="M5 12h14"/><path d="M12 5v14"/>',
+ 'scale':'<path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/>',
+ 'arrow-up':'<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
+ 'clock':'<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+ 'database':'<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/>',
+ 'send':'<path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/>',
+ 'download':'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
+ 'type':'<polyline points="4 7 4 4 20 4 20 7"/><line x1="9" x2="15" y1="20" y2="20"/><line x1="12" x2="12" y1="4" y2="20"/>',
+ 'network':'<rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/>',
+ 'list':'<path d="M3 12h.01M3 18h.01M3 6h.01M8 12h13M8 18h13M8 6h13"/>',
+ 'paperclip':'<path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
+ 'wand':'<path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72"/><path d="m14 7 3 3"/><path d="M5 6v4M19 14v4M10 2v2M7 8H3M21 16h-4M11 3H9"/>',
+ 'eye':'<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
+ 'stamp':'<path d="M5 22h14"/><path d="M19.27 13.73A2.5 2.5 0 0 0 17.5 13h-11A2.5 2.5 0 0 0 4 15.5V17a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-1.5c0-.66-.26-1.3-.73-1.77Z"/><path d="M14 13V8.5C14 7 15 7 15 5a3 3 0 0 0-3-3c-1.66 0-3 1-3 3s1 2 1 3.5V13"/>',
+ 'book':'<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/>'
+};
+const ic=(n,s=16)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]||''}</svg>`;
+function paintIcons(root=document){root.querySelectorAll('[data-ic]').forEach(n=>{n.outerHTML=ic(n.dataset.ic,+(n.dataset.s||16))})}
+
+/* ============================== timing ============================== */
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const view=$('#view'),stage=$('#stage'),sObj=$('#sObj'),sBody=$('#sBody'),beamsSvg=$('#beams');
+const S={speed:1,fail:'off',token:0,scene:0};
+const ABORT=Symbol('abort');
+let calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Every wait and animation captures the token when it starts: leaving or replaying a flow
+// bumps it, so a flow still running stops at its next beat instead of drawing over the new one.
+function wait(ms){const t=S.token;return new Promise((res,rej)=>setTimeout(()=>t===S.token?res():rej(ABORT),ms/S.speed))}
+async function A(el,kf,ms,opt={}){const t=S.token;const a=el.animate(kf,{duration:ms/S.speed,fill:'forwards',easing:'cubic-bezier(.2,0,0,1)',...opt});await a.finished.catch(()=>{});if(t!==S.token)throw ABORT;return a}
+function html(s){const t=document.createElement('template');t.innerHTML=s.trim();paintIcons(t.content);return t.content.firstElementChild}
+function click(el,tip='Click here',below=false){return new Promise(r=>{el.classList.add('hint');el.classList.toggle('below',below);el.dataset.tip=tip;el.onclick=()=>{el.classList.remove('hint');el.onclick=null;r()}})}
+function center(el){const r=el.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]}
+async function fly(from,to,node,ms=700,arc=-60){
+  const [x1,y1]=center(from),[x2,y2]=center(to);node.style.position='fixed';node.style.left='0';node.style.top='0';node.style.zIndex='70';node.style.pointerEvents='none';document.body.appendChild(node);
+  const w=node.offsetWidth/2,h=node.offsetHeight/2,mx=(x1+x2)/2,my=Math.min(y1,y2)+arc;
+  try{await A(node,[{transform:`translate(${x1-w}px,${y1-h}px) scale(.8)`,opacity:.3},{transform:`translate(${mx-w}px,${my-h}px) scale(1.05)`,opacity:1,offset:.5},{transform:`translate(${x2-w}px,${y2-h}px) scale(1)`,opacity:1}],ms,{easing:'cubic-bezier(.45,0,.3,1)'})}
+  finally{node.remove()}
+}
+async function typeText(node,text,cps=55){for(let i=1;i<=text.length;i++){node.textContent=text.slice(0,i);await wait(1000/cps)}}
+async function countTo(node,to,ms=900,fmt=v=>v){const n=16;for(let i=1;i<=n;i++){node.textContent=fmt(Math.round(to*i/n));await wait(ms/n)}}
+const GL='abcdefghijklmnopqrstuvwxyz§()0123456789';
+async function decode(node,frames=6){const keep=node.innerHTML,real=node.textContent;node.classList.add('dec');
+  for(let f=1;f<=frames;f++){const k=Math.floor(real.length*f/frames);node.textContent=real.slice(0,k)+real.slice(k).replace(/\S/g,()=>GL[Math.random()*GL.length|0]);await wait(40)}node.innerHTML=keep}
+const hex=()=>[...Array(4)].map(()=>'0123456789abcdef'[Math.random()*16|0]).join('');
+
+/* ============================== the stage ============================== */
+async function enter(title){$('#sTitle').textContent=title;stage.classList.add('on');document.body.classList.add('staged');await wait(450)}
+// One object on stage at a time. With `from`, it lifts out of the app element it came from.
+async function show(node,from){
+  const old=sObj.firstElementChild;clearBeams();
+  if(old)await A(old,[{opacity:1,transform:'none'},{opacity:0,transform:'scale(.96)'}],300);
+  sObj.replaceChildren(node);
+  if(from&&from.isConnected){const r1=from.getBoundingClientRect(),r2=node.getBoundingClientRect();
+    await A(node,[{transform:`translate(${(r1.left+r1.width/2)-(r2.left+r2.width/2)}px,${(r1.top+r1.height/2)-(r2.top+r2.height/2)}px) scale(${Math.min(r1.width/r2.width,1).toFixed(3)})`,opacity:.5},{transform:'none',opacity:1}],850)}
+  else await A(node,[{opacity:0,transform:'translateY(18px) scale(.97)'},{opacity:1,transform:'none'}],520);
+  return node;
+}
+async function leave(){cap.hide();const o=sObj.firstElementChild;if(o)await A(o,[{opacity:1},{opacity:0,transform:'scale(.95)'}],350);sObj.replaceChildren();clearBeams();
+  // Un-dim on the next tick: the flow updates the app first, so the result is already there as the blur lifts.
+  setTimeout(()=>{stage.classList.remove('on');document.body.classList.remove('staged')},0)}
+function anchor(el,side){const o=sBody.getBoundingClientRect(),k=o.width/sBody.offsetWidth,r=el.getBoundingClientRect();
+  const x=(r.left-o.left)/k,y=(r.top-o.top)/k,w=r.width/k,h=r.height/k;
+  return side==='b'?[x+w/2,y+h]:side==='t'?[x+w/2,y]:side==='r'?[x+w,y+h/2]:side==='l'?[x,y+h/2]:[x+w/2,y+h/2]}
+function svgPath(d,cls){const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',d);p.setAttribute('class',cls);beamsSvg.appendChild(p);return p}
+// A light pulse running along a curve between two things on stage.
+function beam(a,b,sa='b',sb='t',ms=1300){
+  const [x1,y1]=anchor(a,sa),[x2,y2]=anchor(b,sb),v=sa==='b'||sa==='t';
+  const d=v?`M${x1} ${y1}C${x1} ${(y1+y2)/2} ${x2} ${(y1+y2)/2} ${x2} ${y2}`:`M${x1} ${y1}C${(x1+x2)/2} ${y1} ${(x1+x2)/2} ${y2} ${x2} ${y2}`;
+  const base=svgPath(d,'bm-base'),L=base.getTotalLength();base.style.strokeDasharray=L;
+  base.animate([{strokeDashoffset:L},{strokeDashoffset:0}],{duration:550/S.speed,fill:'forwards'});
+  const pl=svgPath(d,'bm-pulse');pl.style.stroke='#C9CEFF';pl.style.strokeDasharray=`70 ${L+70}`;
+  pl.animate([{strokeDashoffset:70},{strokeDashoffset:-L}],{duration:ms/S.speed,iterations:Infinity,easing:'cubic-bezier(.45,0,.3,1)',delay:Math.random()*300});
+  return{base,pl,dim(){base.classList.add('bm-off');pl.remove()},win(){base.style.stroke='var(--gok)';base.style.opacity=1;pl.style.stroke='#9BF0C9'},stop(){pl.remove()}};
+}
+function clearBeams(){beamsSvg.replaceChildren()}
+
+/* ============================== the one narration line ============================== */
+const cap=(()=>{const el=$('#cap'),t=$('.c-t',el),s=$('.c-s',el),orb=$('.c-orb',el),rail=$('.c-rail',el),tm=$('.c-tm',el);let t0=0,timer=0;
+  const dots=(i,cls)=>{const d=rail.children[i];if(d)d.className=cls};
+  return{
+    start(n){rail.innerHTML='<i></i>'.repeat(n);t0=performance.now();clearInterval(timer);timer=setInterval(()=>{tm.textContent=((performance.now()-t0)/1000).toFixed(1)+'s'},100);el.className='on run'},
+    run(i,text,ai){el.className='on run';orb.innerHTML='';t.innerHTML=text+(ai?'<span class="c-ai">AI</span>':'');s.textContent='';dots(i,'a')},
+    sub(x){s.textContent=x},
+    done(i,text){el.className='on done';orb.innerHTML=ic('check',13);t.textContent=text;s.textContent='';dots(i,'d')},
+    async busy(){el.className='on warn';orb.innerHTML='';t.textContent='The AI service is busy';
+      for(const [n,secs] of [[2,4],[3,2]])for(let k=secs;k>0;k--){el.style.setProperty('--p',(100*(secs-k+1)/secs)+'%');s.textContent=`Trying again in ${k}s · attempt ${n} of 5`;await wait(1000)}
+      s.textContent='Connected on attempt 3';await wait(700)},
+    fail(msg){el.className='on bad';orb.innerHTML=ic('x',13);t.textContent='This step stopped';s.textContent=msg;
+      const b=html(`<button class="retry">${ic('refresh',13)} Retry</button>`);el.appendChild(b);
+      return click(b,'No second paid call until you press it').then(()=>b.remove())},
+    finish(text){el.className='on done';orb.innerHTML=ic('check',13);t.textContent=text;s.textContent='';clearInterval(timer)},
+    hide(){el.className='';clearInterval(timer);$$('.retry',el).forEach(b=>b.remove())}
+  }})();
+
+// Runs a flow's steps. The first AI step shows the chosen failure mode: "busy" plays the
+// client's retry policy; "fails once" stops with a plain reason and waits for a person.
+async function play(steps){
+  cap.start(steps.length);const log=[],t0=performance.now();let aiSeen=false;
+  for(let i=0;i<steps.length;i++){const s=steps[i];cap.run(i,s.say,s.ai);
+    if(s.ai&&!aiSeen){aiSeen=true;
+      if(S.fail==='busy'){await cap.busy();cap.run(i,s.say,s.ai)}
+      if(S.fail==='fail'){cap.sub('Waiting for the AI service…');await wait(1600);await cap.fail('The AI service stopped answering before this step finished. Nothing was saved for it.');cap.run(i,s.say,s.ai)}}
+    await s.run(i);cap.done(i,s.done);log.push([s.done,!!s.ai]);await wait(1000)}
+  const secs=(performance.now()-t0)/1000;return{log,secs};
+}
+// What a finished flow leaves in the app: one chip that unfolds into the steps it took.
+function workChip(host,{log,secs}){
+  const w=html(`<div class="work"><button><span class="dot">${ic('sparkles',11)}</span>Aegis did ${log.length} steps in ${secs.toFixed(1)}s ${ic('chevron-down',13)}</button><div class="wlog"><ol>${log.map(([t,ai])=>`<li><span class="ck">${ic('check',13)}</span><span>${t}</span>${ai?'<span class="ai">AI</span>':''}</li>`).join('')}</ol></div></div>`);
+  $('button',w).onclick=()=>w.classList.toggle('open');host.appendChild(w);return w;
+}
+function changed(el){el.classList.remove('changed');void el.offsetWidth;el.classList.add('changed')}
+
+/* ============================== lifecycle bars ============================== */
+const STAGES=['Intake','Drafting','Review','Approval','Signature','Active','Closed'];
+function lifeHTML(cur,list=STAGES){return `<div class="life">${list.map((s,i)=>`${i?`<i class="${i<=cur?'on':''}"></i>`:''}<span class="st ${i<cur?'done':i===cur?'cur':''}"><b>${i<cur?ic('check',10):''}</b>${s}</span>`).join('')}</div>`}
+function slife(list,cur){return html(`<div class="obj slife">${list.map((s,i)=>`${i?`<span class="sln ${i<=cur?'on':''}"></span>`:''}<div class="sst ${i<cur?'done':i===cur?'cur':''}"><b style="position:relative">${i<cur?ic('check',14):''}</b>${s}</div>`).join('')}</div>`)}
+async function advanceS(root){const sts=$$('.sst',root),i=sts.findIndex(x=>x.classList.contains('cur'));
+  await fly($('b',sts[i]),$('b',sts[i+1]),html('<div class="comet"></div>'),1100,-50);
+  sts[i].className='sst done';$('b',sts[i]).innerHTML=ic('check',14);$$('.sln',root)[i].classList.add('on');
+  sts[i+1].className='sst cur';$('b',sts[i+1]).appendChild(html('<span class="ripple"></span>'));await wait(600)}
+</script>
+<script>
+/* ================================================================
+   Flow 1: open a request in Legal Intake and complete its step
+   ================================================================ */
+const RQ=[['Software or SaaS: Hooli Cloud Services','REQ-18416 · 23h ago via copilot','Hooli Cloud Services','Review','info'],['Mutual NDA: Lumora Analytics','REQ-18415 · 2d ago via form','Lumora Analytics','Review','info'],['NDA: Amazon India','REQ-18414 · 2d ago via form','Amazon India','Approval','us'],['Services (MSA): Decathlon','REQ-18413 · 2d ago via form','Decathlon','Review','info']];
+const listHTML=(title,icon,btn,rows,hcols)=>`<div><div class="head"><div class="ph-ic">${ic(icon,17)}</div><div><h1>${title}</h1><div class="crumb">Workspace / ${title}</div></div>${btn}</div>
+  <div class="card tbl"><div class="tr th">${hcols.map(h=>`<span>${h}</span>`).join('')}</div>${rows}</div></div>`;
+const wfRow=(id,cls,name,who)=>`<div class="kv" id="${id}" style="grid-template-columns:22px 1fr auto;align-items:center"><span>${cls==='done'?`<span style="color:var(--ok)">${ic('check',15)}</span>`:cls==='cur'?`<span style="color:var(--brand)">${ic('clock',15)}</span>`:'<span style="display:block;width:14px;height:14px;border-radius:50%;border:1.5px solid var(--line2)"></span>'}</span><b style="${cls==='cur'?'color:var(--brand)':''}">${name}</b><span>${who}</span></div>`;
+
+async function scMove(){
+  view.innerHTML=listHTML('Legal Intake','mail',`<button class="btn pri" style="margin-left:auto">${ic('plus',14)} New request</button>`,
+    RQ.map((r,k)=>`<div class="tr"><div class="req"><div class="r-ic">${ic('shield',15)}</div><div><b>${r[0]}</b><small>${r[1]}</small></div></div><span style="font-weight:500">${r[2]}</span><span><span class="bd ${r[4]}">${r[3]}</span></span><span class="muted">Saket Gande</span><button class="btn" ${k===1?'id="open"':''}>Open</button></div>`).join(''),['REQUEST','COUNTERPARTY','STAGE','OWNER','']);
+  await click($('#open'),'Open the request');
+  view.innerHTML=`<div><div class="head"><span class="back">${ic('chevron-left',15)}</span><div><div class="crumb">Legal Intake / REQ-18415</div><h1>Mutual NDA: Lumora Analytics</h1></div><span class="bd warn">At risk</span></div>
+   <div class="card lifecard" id="life">${lifeHTML(2)}</div>
+   <div class="cols"><div class="stack"><div class="card" id="stepcard" style="padding:20px"><div class="crumb">Current step · Review</div><h2 style="font-size:18px;margin-top:2px">Legal review</h2>
+     <div class="row muted" style="margin:10px 0 16px;gap:18px"><span class="row" style="gap:6px">${ic('users',14)} Saket Gande</span><span class="row" style="gap:6px">${ic('clock',14)} Due today, 6 PM</span></div>
+     <div class="card" style="padding:10px 12px;background:var(--raised);box-shadow:none;margin-bottom:16px;color:var(--ink3)">Reviewed. Lumora accepted our 3 edits, ready for approval.</div>
+     <div class="row" style="justify-content:flex-end"><button class="btn">Send back</button><button class="btn pri" id="complete">${ic('check',14)} Complete step</button></div></div><div id="workHost"></div></div>
+   <div class="card" id="wfc"><div class="sec">${ic('workflow',15)} Workflow <span class="bd">NDA standard</span></div>${wfRow('w1','done','Request filed','Done')}${wfRow('w2','done','Their paper logged','Done')}${wfRow('w3','cur','Legal review','Saket Gande')}${wfRow('w4','','Legal approval','Legal Approvers')}${wfRow('w5','','Sign with DocuSign','2 signers')}${wfRow('w6','','Activate','')}</div></div></div>`;
+  await click($('#complete'),'Complete the step');
+  await enter('Completing a workflow step: what Aegis does next');
+  const res=await play([
+    {say:'Saving your decision',done:'Saved your decision',run:async()=>{
+      const o=await show(html(`<div class="obj glow" style="width:520px;padding:28px"><div class="sub">Current step · Review</div><h3>Legal review</h3><div class="sub" style="margin-top:6px">Saket Gande · due today, 6 PM</div><div style="margin-top:18px;padding:12px 14px;border-radius:12px;background:var(--s2);color:var(--sm);font-size:13.5px">Reviewed. Lumora accepted our 3 edits, ready for approval.</div><div class="stamp" id="stp" style="opacity:0;top:58px">COMPLETED</div></div>`),$('#stepcard'));
+      await wait(300);const st=$('#stp',o);await A(st,[{transform:'translateY(-50%) rotate(-24deg) scale(2.6)',opacity:0},{transform:'translateY(-50%) rotate(-8deg) scale(.92)',opacity:1,offset:.75},{transform:'translateY(-50%) rotate(-8deg) scale(1)',opacity:1}],560,{easing:'cubic-bezier(.5,0,.75,0)'});cap.sub('By Local Admin, just now');await wait(500)}},
+    {say:'Sealing the audit record',done:'Sealed audit record #4812, linked to the one before',run:async()=>{
+      const o=await show(html(`<div class="obj ledger"><div class="blk"><b>#4809</b><span>3c1e…88a0</span></div><span class="lnk"></span><div class="blk"><b>#4810</b><span>b72d…19fe</span></div><span class="lnk"></span><div class="blk"><b>#4811</b><span>e04a…5c31</span></div></div>`));
+      const lnk=html('<span class="lnk new"></span>'),blk=html(`<div class="blk new" style="position:relative"><b>#4812</b><span id="hh">0000…0000</span><div class="sub" style="margin-top:6px;font-size:11.5px">Local Admin completed Legal review</div></div>`);
+      o.append(lnk,blk);await A(blk,[{opacity:0,transform:'translateY(-80px) scale(.9)'},{opacity:1,transform:'none'}],600,{easing:'cubic-bezier(.3,1.3,.5,1)'});
+      await A(lnk,[{transform:'scaleX(0)',transformOrigin:'left'},{transform:'scaleX(1)',transformOrigin:'left'}],350);
+      const h=$('#hh',blk);for(let k=0;k<12;k++){h.textContent=hex()+'…'+hex();cap.sub('Fingerprinting the record');await wait(55)}h.textContent='a91f…07c2';
+      blk.appendChild(html(`<span class="seal pop">${ic('check',20)}</span>`));cap.sub('Who, what and when, chained to record #4811');await wait(700)}},
+    {say:'Finding the next step',done:'Next step: Legal approval',run:async()=>{
+      const N=[['Request filed','Intake','done'],['Their paper logged','Drafting','done'],['Legal review','Review','done'],['Legal approval','Approval',''],['Sign with DocuSign','Signature',''],['Activate','Active','']];
+      const g=await show(html(`<div class="graph">${N.map((n,k)=>`<div class="gn ${n[2]}" style="left:${9+k*16.4}%;top:50%"><small>${n[1]}</small><h5>${n[0]}</h5></div>`).join('')}</div>`));
+      const nodes=$$('.gn',g);for(const n of nodes){n.animate([{opacity:0,transform:'translate(-50%,-30%)'},{opacity:1,transform:'translate(-50%,-50%)'}],{duration:400/S.speed,fill:'backwards',delay:nodes.indexOf(n)*70/S.speed})}
+      await wait(700);for(let k=0;k<5;k++){const b=beam(nodes[k],nodes[k+1],'r','l');if(k!==2)b.stop();else{cap.sub('Following the workflow from Legal review');await wait(1400);nodes[3].classList.add('lit');b.win()}}
+      await wait(800)}},
+    {say:'Checking who can approve ₹12,00,000',done:'2 of 3 Legal Approvers can approve this value',run:async()=>{
+      const P=[['FL','Finley Legal','₹5,00,000',5],['DA','drl approver1 saket','₹50,00,000',50],['CM','Casey Member','₹1,00,00,000',100]];
+      const o=await show(html(`<div class="obj people"><h3>Legal Approvers</h3><div class="sub" style="margin-bottom:12px">Each person's approval limit against this contract's value</div>${P.map(p=>`<div class="pp" data-l="${p[3]}"><div class="av">${p[0]}</div><div><b style="font-weight:500">${p[1]}</b><small>Legal Approvers</small></div><div class="sbar" style="position:relative"><i></i></div><div class="v">up to ${p[2]}</div></div>`).join('')}</div>`),$('#w4'));
+      for(const r of $$('.pp',o)){$('.sbar i',r).style.width=r.dataset.l+'%';await wait(250)}await wait(700);
+      $$('.pp .sbar',o).forEach((b,k)=>b.appendChild(html(`<span class="vline" style="left:12%">${k===0?'<span>₹12,00,000</span>':''}</span>`)));
+      cap.sub('Contract value ₹12,00,000');await wait(900);
+      for(const r of $$('.pp',o)){r.classList.add(+r.dataset.l>=12?'yes':'no');await wait(350)}cap.sub('Any one of them can approve');await wait(600)}},
+    {say:'Moving the contract to Approval',done:'Moved the contract to Approval',run:async()=>{const l=await show(slife(STAGES.slice(0,6),2));await wait(300);await advanceS(l)}},
+    {say:'Telling the approvers',done:'Told 2 approvers, in the app and by email',run:async()=>{
+      const o=await show(html(`<div class="obj" style="width:600px;height:300px;padding:0"><div id="hub" style="position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);width:64px;height:64px;border-radius:18px;background:linear-gradient(135deg,var(--ai1),var(--ai2));display:grid;place-items:center;color:#fff;box-shadow:0 0 40px rgb(124 136 255/.5)">${ic('bell',26)}</div>
+        ${[['DA','drl approver1 saket',18],['CM','Casey Member',82]].map(p=>`<div class="tgt" style="position:absolute;left:${p[2]}%;top:44%;transform:translate(-50%,-50%);text-align:center"><div class="av" style="width:52px;height:52px;margin:0 auto 10px;background:var(--s2);color:#C3C9FF;border:1px solid var(--sl);position:relative">${p[0]}</div><div style="font-size:13px">${p[1]}</div><div class="ok-l" style="height:24px;margin-top:6px"></div></div>`).join('')}</div>`));
+      for(const t of $$('.tgt',o)){await fly($('#hub',o),$('.av',t),html(`<div style="color:#C9CEFF">${ic('send',22)}</div>`),900,-90);$('.av',t).appendChild(html('<span class="ripple"></span>'));$('.ok-l',t).innerHTML='<span class="sbd ok pop">In the app + email</span>'}await wait(600)}},
+    {say:'Starting the approval clock',done:'Approval due 19 Dec, 6 PM',run:async()=>{
+      const o=await show(html(`<div class="obj clock"><svg width="140" height="140" viewBox="0 0 140 140"><circle cx="70" cy="70" r="60" stroke="rgb(255 255 255 / .08)"/><circle class="fg" cx="70" cy="70" r="60"/></svg><div><div class="sub">Waiting on Legal Approvers</div><h3 style="font-size:26px;margin-top:4px">2 working days</h3><div class="sub">Due 19 Dec, 6 PM. Reminders go out before it's late.</div></div></div>`));
+      await wait(80);$('.fg',o).style.strokeDashoffset='320';await wait(1700)}}
+  ]);
+  cap.finish('Request moved to Approval');await wait(1100);await leave();
+  $('#life').innerHTML=lifeHTML(3);changed($('#life'));
+  $('#stepcard').innerHTML=`<div class="crumb">Current step · Approval</div><h2 style="font-size:18px;margin-top:2px">Legal approval</h2><div class="row" style="margin-top:14px"><span style="color:var(--brand)">${ic('clock',20)}</span><div><b style="font-weight:600">Waiting on Legal Approvers</b><div class="muted">Due 19 Dec, 6 PM. drl approver1 saket and Casey Member were told.</div></div></div>`;changed($('#stepcard'));
+  $('#w3').outerHTML=wfRow('w3','done','Legal review','Done');$('#w4').outerHTML=wfRow('w4','cur','Legal approval','Legal Approvers');
+  workChip($('#workHost'),res);
+}
+
+/* ================================================================
+   Flow 2: upload a contract
+   ================================================================ */
+const NDA_SCAN=`<div class="furn t"><span class="x" id="fH">LUMORA ANALYTICS PVT LTD · CONFIDENTIAL</span><span class="x" id="fE">DocuSign Envelope ID: 4F2A91C3-77B0</span></div>
+<h4 class="ocr">MUTUAL NON-DISCLOSURE AGREEMENT</h4><p class="ttl ocr">Aegis Pharma Ltd and Lumora Analytics Private Limited</p>
+<div class="cl ocr" data-n="1" data-ty="Parties"><p><b>1. Parties.</b> This Agreement is made on <mark class="k" data-f="0">1 December 2026</mark> between <mark class="k" data-f="1">Aegis Pharma Ltd and Lumora Analytics Private Limited</mark>.</p></div>
+<div class="cl ocr" data-n="2" data-ty="Purpose"><p><b>2. Purpose.</b> The parties wish to evaluate a joint analytics programme for clinical data.</p></div>
+<div class="cl ocr" data-n="3" data-ty="Definition"><p><b>3. Confidential Information</b> means all non-public information disclosed by either party, in writing or orally.</p></div>
+<div class="cl kid ocr" data-n="3.1" data-ty="Exclusions"><p>3.1 It excludes information that is public, already known, or independently developed.</p></div>
+<div class="cl ocr" data-n="4" data-ty="Confidentiality"><p><b>4. Obligations.</b> The receiving party shall use Confidential Information only for the Purpose.</p></div>
+<div class="cl kid ocr" data-n="4.1" data-ty="Survival"><p>4.1 These obligations last for <mark class="k" data-f="3">five (5) years after each disclosure</mark>.</p></div>
+<div class="cl ocr" data-n="5" data-ty="Term"><p><b>5. Term.</b> This Agreement runs for <mark class="k" data-f="2">three (3) years</mark> from the date above.</p></div>
+<div class="cl ocr" data-n="6" data-ty="Return"><p><b>6. Return.</b> On request, each party shall return or destroy the other's information.</p></div>
+<div class="cl ocr" data-n="7" data-ty="Governing law"><p><b>7. Governing Law.</b> This Agreement is governed by <mark class="k" data-f="4">the laws of India, with courts at Mumbai</mark>.</p></div>
+<div class="furn b"><span class="x" id="fP">Page 1 of 6</span><span class="x" id="fS">Signed · priya.n · 02/12/2026 10:14 IST</span></div><div class="beam" id="bm"></div><div class="lens" id="lens"></div>`;
+const FACTS=[['Effective date','1 Dec 2026'],['Parties','Aegis Pharma ↔ Lumora Analytics'],['Term','3 years'],['Kept secret for','5 years after disclosure'],['Governing law','India, Mumbai courts']];
+async function pan(cam,page,el){const y=Math.max(0,Math.min(el.offsetTop-cam.clientHeight/2+el.offsetHeight/2,page.offsetHeight-cam.clientHeight));page.style.transition=`transform ${750/S.speed}ms cubic-bezier(.2,0,0,1)`;page.style.transform=`translateY(${-y}px)`;await wait(380)}
+
+async function scUpload(){
+  const crow=(t,f,c,s,k)=>`<div class="tr"><div class="req"><div class="r-ic">${ic('file-text',15)}</div><div><b>${t}</b><small>${f}</small></div></div><span style="font-weight:500">${c}</span><span><span class="bd ${k}">${s}</span></span><span class="muted">Today</span><button class="btn">Open</button></div>`;
+  view.innerHTML=listHTML('All contracts','file-text',`<button class="btn pri" style="margin-left:auto" id="up">${ic('upload',14)} Upload contract</button>`,
+    crow('NDA: Initech BioAnalytics','Initech - Mutual NDA (their paper).docx','Initech BioAnalytics','Review','info')+crow('Mutual NDA: Amazon India','Amazon_India_MNDA.pdf','Amazon India','Approval','us')+crow('Services (MSA): Decathlon','Decathlon_MSA_v2.docx','Decathlon','Review','info'),['CONTRACT','COUNTERPARTY','STAGE','UPDATED','']);
+  await click($('#up'),'Upload a contract',true);
+  const bg=html(`<div class="modal-bg"><div class="modal"><h2>Upload a contract</h2><div class="muted" style="font-size:12.5px;margin-top:3px">PDF or Word, up to 25 MB. Aegis reads it as soon as it lands.</div><div class="drop" id="drop">${ic('upload',22)}<div style="margin-top:8px">Drop a file here, or <b style="color:var(--brand)">choose one</b></div></div><div class="row" style="justify-content:flex-end"><button class="btn">Cancel</button><button class="btn pri" id="doUp" disabled>${ic('upload',14)} Upload</button></div></div></div>`);
+  document.body.appendChild(bg);let chipEl;
+  try{await wait(500);const drop=$('#drop',bg);drop.classList.add('over');
+    const src=html('<div style="position:fixed;left:60px;bottom:90px;width:1px;height:1px"></div>');document.body.appendChild(src);
+    await fly(src,drop,html(`<div class="fchip" style="width:300px"><div class="fi">PDF</div><div><b>Lumora_Mutual_NDA_signed_scan.pdf</b><small>412 KB</small></div></div>`),900,-140);src.remove();
+    drop.classList.remove('over');drop.style.padding='12px';drop.innerHTML='';chipEl=html(`<div class="fchip"><div class="fi">PDF</div><div><b>Lumora_Mutual_NDA_signed_scan.pdf</b><small>412 KB · ready</small></div></div>`);drop.appendChild(chipEl);
+    const b=$('#doUp',bg);b.disabled=false;await click(b,'Upload it');
+    await enter('Uploading a contract: what Aegis does before anyone opens it');
+  }finally{}
+  let cam,page,side;
+  const res=await play([
+    {say:'Checking the file',done:'Real PDF, right size, no viruses',run:async()=>{
+      const o=await show(html(`<div class="obj bigfile glow"><div class="doc" id="dc"><span id="dl">PDF</span><span class="ring" id="rg"></span></div><h3>Lumora_Mutual_NDA_signed_scan.pdf</h3><div class="sub">412 KB · uploaded by Local Admin</div><div class="hex" id="hx"></div><div class="chips" id="ch"></div><div class="sub" id="fp" style="margin-top:12px;min-height:18px;font-variant-numeric:tabular-nums"></div></div>`),chipEl);
+      bg.remove();cap.sub('Reading the file\'s own first bytes, not its name');
+      for(const b of '25 50 44 46 2D 31 2E 37'.split(' ')){$('#hx',o).insertAdjacentHTML('beforeend',`<span style="animation:rise .25s both">${b}</span>`);await wait(120)}
+      $('#hx',o).insertAdjacentHTML('beforeend',`<span class="out pop">= %PDF-1.7</span>`);await wait(600);
+      $('#ch',o).innerHTML=`<span class="sbd ok pop">${ic('check',12)} 412 KB, under 25 MB</span>`;cap.sub('Scanning for viruses');$('#rg',o).classList.add('on');await wait(1500);$('#rg',o).classList.remove('on');
+      $('#ch',o).insertAdjacentHTML('beforeend',`<span class="sbd ok pop">${ic('shield',12)} No viruses</span>`);await wait(400)}},
+    {say:'Saving it securely',done:'Stored, fingerprint 9f2c…e41a',run:async()=>{
+      const o=sObj.firstElementChild;$('#dl',o).innerHTML=ic('lock',34);await A($('#dc',o),[{transform:'scale(1)'},{transform:'scale(1.12)'},{transform:'scale(1)'}],450);
+      for(let k=0;k<14;k++){$('#fp',o).textContent='sha256 '+hex()+hex()+'…'+hex();await wait(55)}$('#fp',o).textContent='Stored · fingerprint 9f2c…e41a';await wait(500)}},
+    {say:'Reading the document',done:'It\'s a scanned page: text quality 0.31',run:async()=>{
+      const o=await show(html(`<div class="splitst"><div class="cam" id="cam"><div class="page scan" id="pg">${NDA_SCAN}</div></div><div class="side" id="side"></div></div>`));
+      cam=$('#cam',o);page=$('#pg',o);side=$('#side',o);cam.classList.add('glow');cap.sub('Looking for a text layer');
+      await A($('#bm',page),[{top:'-110px'},{top:page.offsetHeight+'px'}],1900,{easing:'linear'});
+      const g=html(`<div class="obj"><div class="sub">Text quality</div><div class="gauge" style="justify-content:flex-start;margin-top:10px"><div class="sbar"><i id="q" style="background:var(--gbad)"></i><span class="mk" style="left:55%"></span></div><b id="qv" style="font-size:20px">0.00</b></div><div class="sub" style="margin-top:10px">Below 0.55, so the pages are read by OCR.</div></div>`);
+      side.appendChild(g);await A(g,[{opacity:0,transform:'translateX(20px)'},{opacity:1,transform:'none'}],400);$('#q',g).style.width='31%';await countTo($('#qv',g),31,900,v=>(v/100).toFixed(2));await wait(400)}},
+    {say:'Scanning the pages (OCR)',done:'6 pages read, page clutter removed',run:async()=>{
+      const bm=$('#bm',page);bm.style.top='-110px';page.classList.remove('scan');
+      const parts=$$('.ocr',page);for(let k=0;k<parts.length;k++){const p=parts[k];await pan(cam,page,p);bm.style.transition=`top ${250/S.speed}ms`;bm.style.top=(p.offsetTop+p.offsetHeight-110)+'px';cap.sub(`Page 1 of 6 · line ${k+1} of ${parts.length}`);await decode(p)}
+      for(let n=2;n<=6;n++){cap.sub(`Page ${n} of 6`);await wait(200)}
+      await A(bm,[{opacity:1},{opacity:0}],300);page.classList.add('clear');
+      cap.sub('Taking out page clutter, so it never lands inside a clause');
+      for(const [id,tag,pos] of [['fH','Running header','left:0;top:-20px'],['fE','Envelope stamp','right:0;top:-20px'],['fP','Page number','left:0;bottom:-20px'],['fS','Signature stamp','right:0;bottom:-20px']]){const e=$('#'+id,page);await pan(cam,page,e.parentElement);e.classList.add('cut');e.parentElement.insertAdjacentHTML('beforeend',`<span class="ftag pop" style="${pos}">Removed: ${tag}</span>`);await wait(450)}}},
+    {say:'Mapping the clauses',done:'9 clauses mapped, 2 nested under their parent',run:async()=>{
+      side.innerHTML='';const c=html(`<div class="obj" style="text-align:center"><div class="sub">Clauses found</div><b id="cn" style="font-size:44px;line-height:1.1">0</b><div class="sub" id="cl">&nbsp;</div></div>`);side.appendChild(c);
+      await A(c,[{opacity:0},{opacity:1}],300);let n=0;
+      for(const el of $$('.cl',page)){await pan(cam,page,el);el.classList.add('box');el.insertAdjacentHTML('afterbegin',`<span class="num pop">${el.dataset.n}</span>`);n++;$('#cn',c).textContent=n;$('#cl',c).textContent=$('b',el)?.textContent.replace(/\.$/,'')||'Clause '+el.dataset.n;await wait(300)}}},
+    {say:'Reading the key details',ai:true,done:'5 key details, each linked to its sentence',run:async()=>{
+      side.innerHTML='';const c=html(`<div class="obj kvs"><h3 style="font-size:15px;margin-bottom:8px">Key details</h3>${FACTS.map((f,k)=>`<div class="k" data-k="${k}"><span>${f[0]}</span><b>Not read yet</b></div>`).join('')}</div>`);side.appendChild(c);
+      await A(c,[{opacity:0,transform:'translateX(20px)'},{opacity:1,transform:'none'}],400);
+      for(let k=0;k<5;k++){const m=$(`mark[data-f="${k}"]`,page),row=$(`.k[data-k="${k}"]`,c);await pan(cam,page,m.closest('.cl'));m.classList.add('on');cap.sub('Found: '+FACTS[k][0].toLowerCase());
+        await fly(m,$('b',row),html(`<span class="sbd ai" style="box-shadow:0 0 20px rgb(124 136 255/.6)">${FACTS[k][1]}</span>`),700,-50);
+        const b=$('b',row);b.textContent=FACTS[k][1];b.classList.add('on');m.classList.remove('on');await wait(200)}}},
+    {say:'Labelling the clause types',ai:true,done:'9 clauses labelled, ready for the playbook',run:async()=>{
+      for(const el of $$('.cl',page)){await pan(cam,page,el);el.insertAdjacentHTML('beforeend',`<span class="ty pop">${el.dataset.ty}</span>`);cap.sub(`Clause ${el.dataset.n}: ${el.dataset.ty}`);await wait(160)}}},
+    {say:'Indexing it for search',done:'42 passages indexed, by meaning and by words',run:async()=>{
+      side.innerHTML='';const f=html(`<div class="obj" style="padding:16px"><div class="row"><span class="sub">Search index</span><b id="ix" style="margin-left:auto;font-size:18px">0</b></div><div class="field" id="fld" style="width:300px;height:330px"></div></div>`);side.appendChild(f);
+      await A(f,[{opacity:0},{opacity:1}],300);const fld=$('#fld',f),C=[[.28,.28],[.72,.32],[.35,.72],[.75,.74]];
+      for(let k=0;k<42;k++){const [x,y]=C[k%4];const d=document.createElement('i');d.style.left=(x*300+(Math.random()-.5)*80)+'px';d.style.top=(y*330+(Math.random()-.5)*70)+'px';fld.appendChild(d)}
+      ['Confidentiality','Term','Parties','Law'].forEach((t,k)=>fld.insertAdjacentHTML('beforeend',`<span class="lbl" style="left:${C[k][0]*300}px;top:${C[k][1]*330+42}px">${t}</span>`));
+      const dots=$$('i',fld);let n=0;
+      for(const el of $$('.cl',page)){await pan(cam,page,el);await Promise.all([0,1,2].map(j=>wait(j*90).then(()=>fly(el,fld,html('<span style="width:8px;height:8px;border-radius:50%;background:#C9CEFF;box-shadow:0 0 12px #7C88FF"></span>'),650,-40))));for(let j=0;j<5&&n<42;j++)dots[n++].classList.add('on');$('#ix',f).textContent=n}
+      while(n<42)dots[n++].classList.add('on');$('#ix',f).textContent='42';await wait(400)}},
+    {say:'Linking it to your other contracts',done:'Linked to Lumora and 2 earlier contracts',run:async()=>{
+      const N=[['This NDA',50,50,'me'],['Lumora Analytics',18,20],['MSA, Aug 2025',82,20],['DPA, Aug 2025',82,80],['NDA playbook',18,80]];
+      const g=await show(html(`<div style="position:relative;width:760px;height:440px">${N.map(n=>`<div class="gnode ${n[3]||''}" style="left:${n[1]}%;top:${n[2]}%"><div class="n">${n[3]?ic('file-text',30):ic(n[0].includes('playbook')?'scale':n[0].includes('Lumora')?'users':'file-text',20)}</div>${n[0]}</div>`).join('')}</div>`));
+      const nodes=$$('.gnode',g);nodes[0].style.opacity=1;await A(nodes[0],[{transform:'translate(-50%,-50%) scale(.6)'},{transform:'translate(-50%,-50%) scale(1)'}],500,{easing:'cubic-bezier(.3,1.5,.5,1)'});
+      for(let k=1;k<5;k++){nodes[k].style.opacity=1;nodes[k].animate([{opacity:0,transform:'translate(-50%,-50%) scale(.6)'},{opacity:1,transform:'translate(-50%,-50%) scale(1)'}],{duration:400/S.speed});await wait(150);const b=beam($('.n',nodes[0]),$('.n',nodes[k]),nodes[k].style.left==='18%'?'l':'r',nodes[k].style.left==='18%'?'r':'l');cap.sub('Linked: '+N[k][0]);await wait(600);b.stop()}}},
+    {say:'Moving to Review',done:'Ready for review',run:async()=>{const l=await show(slife(['Intake','Review'],0));await wait(300);await advanceS(l)}}
+  ]);
+  cap.finish('Ready for review');await wait(1100);await leave();
+  view.innerHTML=`<div><div class="head"><span class="back">${ic('chevron-left',15)}</span><div><div class="crumb">All contracts / Lumora Analytics</div><h1>Lumora_Mutual_NDA_signed_scan.pdf</h1></div><span class="bd info">Review</span></div>
+    <div class="card lifecard" id="life">${lifeHTML(1,['Intake','Review','Approval','Signature','Active'])}</div>
+    <div class="cols"><div class="paperlite" id="doc"><h3>MUTUAL NON-DISCLOSURE AGREEMENT</h3><p><b>1. Parties.</b> This Agreement is made on 1 December 2026 between Aegis Pharma Ltd and Lumora Analytics Private Limited.</p><p><b>2. Purpose.</b> The parties wish to evaluate a joint analytics programme for clinical data.</p><p><b>3. Confidential Information</b> means all non-public information disclosed by either party, in writing or orally.</p><p class="muted">6 more clauses</p></div>
+    <div class="stack"><div class="card" id="facts"><div class="sec">${ic('list',15)} Key details <span class="bd br">Read by Aegis</span></div>${FACTS.map(f=>`<div class="kv"><span>${f[0]}</span><b>${f[1]}</b></div>`).join('')}</div><div id="workHost"></div></div></div></div>`;
+  changed($('#facts'));changed($('#life'));workChip($('#workHost'),res);
+}
+
+/* ================================================================
+   Flow 3: a request becomes an NDA draft
+   ================================================================ */
+const ANS=[['Agreement','Mutual NDA'],['Counterparty','Lumora Analytics Private Limited'],['Country','India'],['Purpose','Evaluate their analytics platform, including access to their source code'],['How long','2 years'],['Money involved','None'],['Needed by','22 Dec 2026']];
+async function scDraft(){
+  view.innerHTML=`<div><div class="head"><span class="back">${ic('chevron-left',15)}</span><div><div class="crumb">Legal Intake / New request</div><h1>New request: Mutual NDA</h1></div></div>
+   <div class="card lifecard">${lifeHTML(2,['Agreement','Details','Check and submit'])}</div>
+   <div class="card" style="max-width:760px" id="form"><div class="sec">${ic('clipboard-check',15)} Check your answers</div>${ANS.map(a=>`<div class="kv"><span>${a[0]}</span><b>${a[1]}</b></div>`).join('')}<div class="row" style="justify-content:flex-end;padding:12px 16px;border-top:1px solid var(--line)"><button class="btn">Back</button><button class="btn pri" id="submit">${ic('send',14)} Submit request</button></div></div></div>`;
+  await click($('#submit'),'Submit the request');
+  await enter('Filing a request: what Aegis does before a lawyer sees it');
+  const res=await play([
+    {say:'Filing the request',done:'Filed as REQ-18417',run:async()=>{
+      const o=await show(html(`<div class="obj ticket glow"><div class="ti">${ic('mail',24)}</div><div><h3>Mutual NDA: Lumora Analytics</h3><div class="sub">Filed by Local Admin on the NDA form. Needed by 22 Dec.</div></div><div class="stamp" id="stp" style="opacity:0">REQ-18417</div></div>`),$('#form'));
+      await wait(250);await A($('#stp',o),[{transform:'translateY(-50%) rotate(-24deg) scale(2.6)',opacity:0},{transform:'translateY(-50%) rotate(-8deg) scale(.92)',opacity:1,offset:.75},{transform:'translateY(-50%) rotate(-8deg) scale(1)',opacity:1}],560,{easing:'cubic-bezier(.5,0,.75,0)'});await wait(500)}},
+    {say:'Reading your request',ai:true,done:'2 notes for the owner. The form decides the routing.',run:async()=>{
+      const o=await show(html(`<div class="obj" style="width:560px;margin-right:290px"><h3 style="font-size:15px">Aegis read</h3><div class="sub" style="margin-bottom:10px">Advice for the owner only</div>${ANS.map(a=>`<div class="ans"><span>${a[0]}</span><b style="font-weight:500">${a[1]}</b></div>`).join('')}</div>`));
+      const notes={3:'Mentions source code: consider a tighter use clause',4:'Our standard NDA is 3 years. They asked for 2.'};
+      const rows=$$('.ans',o);for(let k=0;k<rows.length;k++){rows[k].classList.add('read');cap.sub('Reading: '+ANS[k][0].toLowerCase());await wait(320);if(notes[k]){rows[k].insertAdjacentHTML('beforeend',`<span class="note">${notes[k]}</span>`);await wait(700)}rows[k].classList.remove('read')}}},
+    {say:'Checking past dealings',done:'Known counterparty: 3 signed contracts',run:async()=>{
+      const o=await show(html(`<div class="obj" style="padding:28px 34px"><h3>Lumora Analytics Private Limited</h3><div class="sub">History with us</div><div class="tl"><div class="ln"><i></i></div><div class="ev" style="left:10%"><i></i><b>Mar 2025</b><small>NDA signed</small></div><div class="ev" style="left:50%"><i></i><b>Aug 2025</b><small>MSA and DPA signed</small></div><div class="ev now" style="left:90%"><i></i><b>Today</b><small>This new NDA</small></div></div><div class="sub">A relationship note goes on the request. Sanctions checks stay in your own screening tool.</div></div>`));
+      $('.tl .ln i',o).style.transform='scaleX(1)';for(const e of $$('.ev',o)){await wait(480);e.classList.add('on')}await wait(400)}},
+    {say:'Choosing a workflow',done:'NDA standard: both of its conditions hold',run:async()=>{
+      const W=[['NDA standard',[['Form is Mutual NDA',1],['No money involved',1]]],['NDA with value',[['Form is Mutual NDA',1],['Value at least ₹1 Cr',0]]],['Services (MSA)',[['Form is Services',0],['Value under ₹50 L',0]]],['Vendor onboarding',[['Form is Vendor',0],['Any value',1]]]];
+      const g=await show(html(`<div class="graph"><div class="gn lit" id="src" style="left:16%;top:50%;min-width:200px"><small>REQ-18417</small><h5>Mutual NDA</h5><small>No money involved</small></div>${W.map((w,k)=>`<div class="gn" data-k="${k}" style="left:72%;top:${14+k*24}%;min-width:250px"><h5>${w[0]}</h5><ul>${w[1].map(c=>`<li data-y="${c[1]}"><span class="mk"></span>${c[0]}</li>`).join('')}</ul></div>`).join('')}</div>`));
+      const src=$('#src',g),nodes=$$('.gn[data-k]',g);const beams=nodes.map(n=>beam(src,n,'r','l',1500));cap.sub('Testing every workflow\'s conditions');await wait(900);
+      for(const n of nodes){for(const li of $$('li',n)){const y=+li.dataset.y,m=$('.mk',li);m.className='mk '+(y?'y':'n');m.innerHTML=ic(y?'check':'x',10);await wait(220)}}
+      await wait(400);nodes.forEach((n,k)=>{if(k){n.classList.add('out');beams[k].dim()}});await wait(500);nodes[0].classList.add('win');beams[0].win();cap.sub('3 ruled out');await wait(900)}},
+    {say:'Assigning an owner',done:'Saket Gande: fewest open requests on the team',run:async()=>{
+      const P=[['LA','Local Admin','Filed this request',4,1],['FL','Finley Legal','Commercial Legal',11],['CM','Casey Member','Commercial Legal',9],['SG','Saket Gande','Commercial Legal',6],['DM','Dana Member','Commercial Legal',8]];
+      const o=await show(html(`<div class="obj people"><h3>Commercial Legal</h3><div class="sub" style="margin-bottom:10px">Who has room for this?</div>${P.map(p=>`<div class="pp ${p[4]?'rq':''}" data-n="${p[3]}"><div class="av">${p[0]}</div><div><b style="font-weight:500">${p[1]}</b><small>${p[2]}</small></div><div class="sbar"><i></i></div><div class="v">0 open</div></div>`).join('')}</div>`));
+      for(const r of $$('.pp',o)){$('.sbar i',r).style.width=(r.dataset.n/12*100)+'%';countTo($('.v',r),+r.dataset.n,800,v=>v+' open').catch(()=>{});await wait(170)}
+      await wait(900);const rq=$('.pp.rq',o);rq.classList.add('no','req');cap.sub('The person who filed it can\'t own it');await wait(900);
+      $$('.pp',o)[3].classList.add('yes');cap.sub('Fewest open requests wins');await wait(700)}},
+    {say:'Filling in our NDA template',done:'5 of 5 blanks filled from the form',run:async()=>{
+      const o=await show(html(`<div class="splitst"><div class="cam glow" style="height:auto"><div class="page" id="tp"><h4>MUTUAL NON-DISCLOSURE AGREEMENT</h4><p class="ttl">Our paper · template version 4</p>
+        <p data-r="0">This Agreement is made on <span class="ph" data-v="22 December 2026">{effective_date}</span> between Aegis Pharma Ltd and <span class="ph" data-v="Lumora Analytics Private Limited">{counterparty}</span>.</p>
+        <p data-r="1"><b>1. Purpose.</b> The parties will share information to <span class="ph" data-v="evaluate Lumora's analytics platform">{purpose}</span>.</p>
+        <p data-r="2"><b>2. Confidential Information</b> means all non-public information disclosed by either party, in writing or orally.</p>
+        <p data-r="3"><b>3. Term.</b> This Agreement runs for <span class="ph" data-v="two (2) years">{term}</span>; obligations survive three (3) years after disclosure.</p>
+        <p data-r="4"><b>4. Governing Law.</b> This Agreement is governed by <span class="ph" data-v="the laws of India, with courts at Mumbai">{governing_law}</span>.</p><div class="lens" id="tl"></div></div></div><div class="side" id="tside"></div></div>`));
+      let n=0;for(const ph of $$('.ph',o)){await A(ph,[{transform:'rotateX(0)'},{transform:'rotateX(90deg)'}],200);ph.textContent=ph.dataset.v;ph.classList.add('filled');await A(ph,[{transform:'rotateX(-90deg)'},{transform:'rotateX(0)'}],260);n++;cap.sub(`${n} of 5 blanks`);await wait(220)}}},
+    {say:'Checking the draft against the playbook',ai:true,done:'4 rules met, 1 flagged for the owner',run:async()=>{
+      const side=$('#tside'),tp=$('#tp'),lens=$('#tl');
+      const R=[['Both parties bound',1,0],['Oral disclosures covered',1,2],['Survives 3 to 5 years',1,3],['Term: our standard is 3 years',2,3],['Indian law, Mumbai courts',1,4]];
+      const c=html(`<div class="obj rules"><h3 style="font-size:15px;display:flex;gap:8px;align-items:center">${ic('scale',16)} NDA playbook v1.0</h3>${R.map((r,k)=>`<div class="r" data-k="${k}"><span class="mk"></span><span>${r[0]}</span></div>`).join('')}</div>`);side.appendChild(c);
+      await A(c,[{opacity:0,transform:'translateX(20px)'},{opacity:1,transform:'none'}],400);lens.style.opacity=1;
+      for(const [k,r] of R.entries()){const p=$(`p[data-r="${r[2]}"]`,tp);lens.style.top=(p.offsetTop-5)+'px';lens.style.height=(p.offsetHeight+10)+'px';await wait(560);
+        const row=$(`.r[data-k="${k}"]`,c),m=$('.mk',row);row.classList.add('on');
+        if(r[1]===1){m.className='mk y';m.innerHTML=ic('check',10)}else{m.className='mk w';m.innerHTML=ic('alert',9);$('span:last-child',row).insertAdjacentHTML('beforeend','<br><small style="color:var(--gwarn)">2 years, as asked. Flagged for the owner.</small>')}await wait(250)}
+      lens.style.opacity=0}},
+    {say:'Starting the workflow',done:'Now in Drafting with Saket Gande',run:async()=>{const l=await show(slife(['Intake','Drafting','Review','Approval'],0));await wait(300);await advanceS(l)}}
+  ]);
+  cap.finish('Draft ready for Saket Gande');await wait(1100);await leave();
+  view.innerHTML=`<div><div class="head"><span class="back">${ic('chevron-left',15)}</span><div><div class="crumb">Legal Intake / REQ-18417</div><h1>Mutual NDA: Lumora Analytics</h1></div><span class="bd ok">On track</span></div>
+   <div class="card lifecard" id="life">${lifeHTML(1)}</div>
+   <div class="cols"><div class="card" id="sum"><div class="sec">${ic('clipboard-check',15)} Request</div><div class="kv"><span>Workflow</span><b>NDA standard</b></div><div class="kv"><span>Owner</span><b>Saket Gande</b></div><div class="kv"><span>Draft</span><b>Version 1, our paper</b></div><div class="kv"><span>Aegis notes</span><b>Source code access; shorter term (2 years)</b></div></div><div class="stack"><div id="workHost"></div></div></div></div>`;
+  changed($('#sum'));changed($('#life'));workChip($('#workHost'),res);
+}
+</script>
+<script>
+/* ================================================================
+   Flow 4: review against the playbook, then their revision comes back
+   ================================================================ */
+const VMAP=[0,1,2,4,5,6];
+// Tags make the right-hand boxes taller, so the match lines are drawn again, still, after each change.
+function relink(){clearBeams();const A5=$$('#va .vb'),B6=$$('#vb .vb');VMAP.forEach((m,k)=>{const b=beam(A5[k],B6[m],'r','l');b.stop();b.base.getAnimations().forEach(a=>a.finish())})}
+const RV=`<h4>MUTUAL NON-DISCLOSURE AGREEMENT</h4><p class="ttl">Initech BioAnalytics and Aegis Pharma Ltd · their paper</p>
+<div class="cl" data-c="1"><p><b>1. Confidential Information</b> means information disclosed <span class="sdel" id="d1">in writing and marked "Confidential"</span>.</p></div>
+<div class="cl" data-c="2"><p><b>2. Use.</b> The receiving party shall use Confidential Information only to evaluate the proposed collaboration.</p></div>
+<div class="cl" data-c="3"><p><b>3. Term.</b> Obligations end <span class="sdel" id="d3">one (1) year after</span> the date of disclosure.</p></div>
+<div class="cl" data-c="4"><p><b>4. Return.</b> On request, each party shall return or destroy the other's information within 30 days.</p></div>
+<div class="cl" data-c="5"><p><b>5. Remedies.</b> <span class="sdel" id="d5">The disclosing party's sole remedy is damages capped at USD 10,000.</span></p></div>
+<div class="cl" data-c="6"><p><b>6. Governing Law.</b> This Agreement is governed by the laws of India, with courts at Mumbai.</p></div><div class="lens" id="rl"></div>`;
+const ISS=[[1,'high','Only marked, written information is protected','Playbook: oral and unmarked disclosures must be covered','in any form, whether or not marked'],[3,'high','Protection ends after 1 year','Playbook: 3 to 5 years after disclosure','three (3) years after'],[5,'md','Damages capped at USD 10,000','Playbook: no cap; injunctions must stay available','Each party may seek injunctive relief in addition to damages.']];
+async function scReview(){
+  view.innerHTML=`<div><div class="head"><span class="back">${ic('chevron-left',15)}</span><div><div class="crumb">All contracts / Initech BioAnalytics</div><h1>NDA: Initech BioAnalytics</h1></div><span class="bd info">Review</span><button class="btn pri" id="rev">${ic('scale',14)} Review against playbook</button></div>
+   <div class="cols"><div class="paperlite" id="doc"><h3>MUTUAL NON-DISCLOSURE AGREEMENT</h3><p><b>1. Confidential Information</b> means information disclosed in writing and marked "Confidential".</p><p><b>2. Use.</b> The receiving party shall use Confidential Information only to evaluate the proposed collaboration.</p><p><b>3. Term.</b> Obligations end one (1) year after the date of disclosure.</p><p class="muted">3 more clauses</p></div>
+   <div class="stack"><div class="card" id="iss"><div class="sec">${ic('alert',15)} Issues <span class="bd">Not reviewed yet</span></div><div class="kv" style="grid-template-columns:1fr"><span>Run a review to compare this contract with the NDA playbook.</span></div></div><div id="workHost"></div></div></div></div>`;
+  await click($('#rev'),'Review it',true);
+  await enter('Reviewing their paper against our playbook');
+  let cam,page,side;
+  const res=await play([
+    {say:'Picking the playbook',done:'NDA playbook v1.0: 12 rules',run:async()=>{
+      const o=await show(html(`<div class="obj glow" style="width:460px;text-align:center;padding:30px"><div class="hi" style="margin:0 auto 14px;width:56px;height:56px">${ic('scale',26)}</div><h3>NDA playbook v1.0</h3><div class="sub">Chosen because this contract is a mutual NDA</div><div class="chips">${['Definitions','Term','Remedies','Law','Return','+7 more'].map((t,k)=>`<span class="sbd" style="animation:pop .4s ${k*.08}s both">${t}</span>`).join('')}</div></div>`),$('#rev'));await wait(900)}},
+    {say:'Reading each clause against the playbook',ai:true,done:'6 clauses read: 3 issues found',run:async()=>{
+      const o=await show(html(`<div class="splitst"><div class="cam withside glow"><div class="page" id="rp">${RV}</div></div><div class="side" id="rs"></div></div>`));
+      cam=$('.cam',o);page=$('#rp',o);side=$('#rs',o);const lens=$('#rl',page);lens.style.opacity=1;
+      for(const el of $$('.cl',page)){const c=+el.dataset.c,is=ISS.find(i=>i[0]===c);await pan(cam,page,el);lens.style.top=(el.offsetTop-4)+'px';lens.style.height=(el.offsetHeight+8)+'px';cap.sub(`Clause ${c} of 6`);await wait(650);
+        el.insertAdjacentHTML('beforeend',`<span class="vd ${is?is[1]:'ok'} pop">${is?'!':ic('check',12)}</span>`);
+        if(is){side.insertAdjacentHTML('beforeend',`<div class="issue ${is[1]}" data-c="${c}"><b>${is[2]}</b><small>${is[3]}</small><div class="st2" style="margin-top:6px"></div></div>`);await wait(400)}}
+      lens.style.opacity=0}},
+    {say:'Writing suggested changes',ai:true,done:'3 tracked changes written in our wording',run:async()=>{
+      for(const [c,,,,txt] of ISS){const el=$(`.cl[data-c="${c}"]`,page),d=$('#d'+c,page);await pan(cam,page,el);d.classList.add('on');await wait(500);
+        const ins=html('<span class="sins"></span>'),car=html('<span class="caret"></span>');d.after(' ',ins,car);cap.sub(`Clause ${c}: "${txt}"`);await typeText(ins,txt,48);car.remove();
+        $(`.issue[data-c="${c}"] .st2`,side).innerHTML=`<span class="sbd ai pop">${ic('wand',12)} Change written</span>`;await wait(300)}}},
+    {say:'Checking each change against its rule',done:'All 3 changes now meet the playbook',run:async()=>{
+      for(const card of $$('.issue',side)){const c=card.dataset.c;await pan(cam,page,$(`.cl[data-c="${c}"]`,page));$('.st2',card).insertAdjacentHTML('beforeend',` <span class="sbd ok pop">${ic('check',12)} Meets the rule</span>`);$(`.cl[data-c="${c}"] .vd`,page).className='vd ok pop';$(`.cl[data-c="${c}"] .vd`,page).innerHTML=ic('check',12);await wait(500)}}},
+    {say:'Scoring the risk',done:'Risk: high before, low with our changes',run:async()=>{
+      const o=await show(html(`<div class="obj meter" style="padding:30px 40px"><svg width="220" height="130" viewBox="0 0 220 130"><path d="M20 115A90 90 0 0 1 200 115" fill="none" stroke="rgb(255 255 255/.08)" stroke-width="16" stroke-linecap="round"/><path d="M20 115A90 90 0 0 1 80 31" fill="none" stroke="var(--gok)" stroke-width="16" stroke-linecap="round" opacity=".8"/><path d="M84 29A90 90 0 0 1 136 29" fill="none" stroke="var(--gwarn)" stroke-width="16" opacity=".8"/><path d="M140 31A90 90 0 0 1 200 115" fill="none" stroke="var(--gbad)" stroke-width="16" stroke-linecap="round" opacity=".8"/><g class="needle" id="nd" style="transform-origin:110px 115px;transform:rotate(70deg)"><path d="M110 115L110 38" stroke="#fff" stroke-width="4" stroke-linecap="round"/><circle cx="110" cy="115" r="8" fill="#fff"/></g></svg><div><div class="sub">Risk with their wording</div><h3 id="rk" style="font-size:28px;color:var(--gbad)">High</h3><div class="sub" id="rs2" style="max-width:220px">3 rules broken, 2 of them high</div></div></div>`));
+      await wait(900);$('#nd',o).style.transform='rotate(-62deg)';await wait(700);$('#rk',o).textContent='Low';$('#rk',o).style.color='var(--gok)';$('#rs2',o).textContent='With our 3 changes, every rule is met';await wait(1000)}}
+  ]);
+  cap.finish('3 issues, each with a change ready');await wait(1100);await leave();
+  $('#doc').innerHTML=`<h3>MUTUAL NON-DISCLOSURE AGREEMENT</h3><p><b>1. Confidential Information</b> means information disclosed <span class="del">in writing and marked "Confidential"</span> <span class="ins">in any form, whether or not marked</span>.</p><p><b>2. Use.</b> The receiving party shall use Confidential Information only to evaluate the proposed collaboration.</p><p><b>3. Term.</b> Obligations end <span class="del">one (1) year after</span> <span class="ins">three (3) years after</span> the date of disclosure.</p><p class="muted">3 more clauses · 1 more change</p>`;
+  $('#iss').innerHTML=`<div class="sec">${ic('alert',15)} Issues <span class="bd ok">3 changes ready</span></div>${ISS.map(i=>`<div class="kv" style="grid-template-columns:auto 1fr auto;align-items:center"><span class="bd ${i[1]==='high'?'warn':'info'}">${i[1]==='high'?'High':'Medium'}</span><b>${i[2]}</b><span class="bd ok">${ic('check',11)} Fixed</span></div>`).join('')}<div class="row" style="justify-content:flex-end;padding:12px 16px;border-top:1px solid var(--line)"><button class="btn" id="logRev">${ic('upload',14)} Log their revision</button></div>`;
+  changed($('#doc'));changed($('#iss'));workChip($('#workHost'),res);
+  await click($('#logRev'),'They sent it back: log it',true);
+  await enter('Their revision is back: what changed, and who changed it');
+  const V5=[['1','Confidential Information'],['2','Use'],['3','Term'],['4','Return'],['5','Remedies'],['6','Governing Law']];
+  const V6=[['1','Confidential Information','ag','Accepted ours'],['2','Use','sil','Changed, not tracked'],['3','Term','ct','Countered: 2 years'],['3A','Non-solicitation','add','Added by them'],['4','Return','same','Unchanged'],['5','Remedies','rv','Reverted to their cap'],['6','Governing Law','same','Unchanged']];
+  const res2=await play([
+    {say:'Matching their clauses to ours',done:'6 of 6 clauses matched, 1 new',run:async()=>{
+      const o=await show(html(`<div class="vm"><div><h5>Version 5 · what we sent</h5><div class="vcol" id="va">${V5.map((v,k)=>`<div class="vb" style="animation-delay:${k*.06}s"><em>${v[0]}</em>${v[1]}<div class="tg"></div></div>`).join('')}</div></div><div></div><div><h5>Version 6 · what they sent back</h5><div class="vcol" id="vb">${V6.map((v,k)=>`<div class="vb" data-k="${v[2]}" style="animation-delay:${.3+k*.06}s"><em>${v[0]}</em>${v[1]}<div class="tg"></div></div>`).join('')}</div></div></div>`));
+      await wait(1400);const A5=$$('#va .vb',o),B6=$$('#vb .vb',o);
+      for(let k=0;k<6;k++){const b=beam(A5[k],B6[VMAP[k]],'r','l',1600);cap.sub(`${V5[k][1]}: matched by its words, not its number`);await wait(320);if(k)b.stop()}
+      B6[3].querySelector('.tg').innerHTML='<span class="sbd ai pop">New clause</span>';await wait(350);relink();await wait(300)}},
+    {say:'Sorting each change',done:'1 accepted, 1 countered, 1 reverted, 1 added',run:async()=>{
+      const cls={ag:'ok',ct:'warn',rv:'bad',add:'ai',same:''};
+      for(const [n,b] of $$('#vb .vb').entries()){const k=b.dataset.k;if(k==='sil')continue;$('.tg',b).innerHTML=`<span class="sbd ${cls[k]} pop">${V6[n][3]}</span>`;relink();await wait(350)}}},
+    {say:'Looking for edits they didn\'t track',done:'1 silent edit found in clause 2',run:async()=>{
+      const b=$('#vb .vb[data-k="sil"]');cap.sub('Comparing the words with their tracked changes');await wait(900);b.classList.add('silent');$('.tg',b).innerHTML=`<span class="sbd warn pop">${ic('eye',12)} Changed, not tracked</span>`;
+      b.insertAdjacentHTML('beforeend','<div class="sub" style="margin-top:6px;font-size:12px">"evaluate the proposed collaboration" became "evaluate <b style="color:var(--gwarn)">and develop</b> the proposed collaboration"</div>');relink();await wait(1200)}},
+    {say:'Checking their changes against the playbook',ai:true,done:'2 need a decision, 2 are fine',run:async()=>{
+      const v={sil:['bad','Breaks: use limited to evaluation'],ct:['warn','Below our 3 years'],rv:['bad','Breaks: no cap allowed'],add:['ok','Fine: matches our policy']};
+      for(const [k,[c,t]] of Object.entries(v)){$(`#vb .vb[data-k="${k}"] .tg`).insertAdjacentHTML('beforeend',` <span class="sbd ${c} pop">${t}</span>`);relink();await wait(450)}}}
+  ]);
+  cap.finish('Round 2 ready: 4 decisions waiting');await wait(1100);await leave();
+  $('#iss').innerHTML=`<div class="sec">${ic('refresh',15)} Their revision · round 2 <span class="bd warn">4 to decide</span></div>${[['warn','Clause 2 changed without tracking'],['warn','Remedies cap put back'],['info','Term countered: 2 years'],['ok','Non-solicitation added']].map(r=>`<div class="kv" style="grid-template-columns:auto 1fr;align-items:center"><span class="bd ${r[0]}">${r[0]==='warn'?'Decide':r[0]==='info'?'Counter':'Fine'}</span><b>${r[1]}</b></div>`).join('')}`;
+  changed($('#iss'));$('#workHost').replaceChildren();workChip($('#workHost'),res2);
+}
+
+/* ================================================================
+   Flow 5: Ask Aegis
+   ================================================================ */
+const Q='Which of our NDAs with Indian companies let confidentiality end in under 3 years?';
+const HITS=[['Amazon India MNDA','cl. 6 · ends 2 years after disclosure',.94],['Initech NDA (their paper)','cl. 3 · 1 year, countered to 2',.91],['Lumora NDA, Mar 2025','cl. 4.1 · survives 5 years',.83],['NDA playbook v1.0','Term rule · 3 to 5 years',.71],['Decathlon MSA','cl. 14 · 3 years after term',.44],['Hooli SaaS terms','cl. 9 · until deleted',.31]];
+async function scAsk(){
+  view.innerHTML=`<div class="hero"><div class="hi">${ic('sparkles',22)}</div><h1>Ask Aegis</h1><div class="muted">Answers from your contracts, with a source for every sentence.</div>
+    <div class="composer"><div class="ta ph" id="ta">Ask about your contracts…</div><div class="cb"><span class="bd">${ic('book',11)} All contracts</span><span class="muted">${ic('paperclip',15)}</span><button class="btn pri" id="ask" disabled>${ic('arrow-up',14)}</button></div></div></div>`;
+  await wait(700);const ta=$('#ta');ta.classList.remove('ph');await typeText(ta,Q,40);const b=$('#ask');b.disabled=false;await click(b,'Ask',true);
+  await enter('Answering a question: where every word comes from');
+  let qp;
+  const res=await play([
+    {say:'Checking the question is safe to answer',done:'6 safety checks passed',run:async()=>{
+      const o=await show(html(`<div style="position:relative;width:100%;height:100%"><div class="qpill glow" id="qp"><span class="sweep"></span>${Q}</div><div class="gate" id="gt"></div></div>`));qp=$('#qp',o);
+      const G=['No personal data','Not toxic','No unsafe content','Not an instruction to the AI','On topic: contracts','Fits in the context'];
+      for(const g of G){$('#gt',o).insertAdjacentHTML('beforeend',`<span class="gchip"><span class="s"></span>${g}</span>`);await wait(110)}
+      $('.sweep',qp).animate([{transform:'translateX(-100%)',opacity:1},{transform:'translateX(100%)',opacity:1}],{duration:900/S.speed});
+      for(const c of $$('.gchip',o)){await wait(240);c.classList.add('ok');c.firstElementChild.outerHTML=ic('check',13)}await wait(400)}},
+    {say:'Understanding the question',ai:true,done:'3 things to find',run:async()=>{
+      const gt=$('#gt');await A(gt,[{opacity:1},{opacity:0}],300);gt.remove();
+      const qpa=html('<div class="qparts"></div>');qp.parentElement.appendChild(qpa);
+      for(const t of ['NDAs','Indian counterparties','Confidentiality under 3 years']){qpa.insertAdjacentHTML('beforeend',`<span>${t}</span>`);await wait(350)}await wait(500)}},
+    {say:'Searching 4 ways at once',done:'61 possible passages found',run:async()=>{
+      const L=[['network','By meaning',24],['type','By exact words',17],['list','Labelled clauses',12],['workflow','Linked contracts',8]];
+      const ln=html(`<div class="lanes">${L.map(l=>`<div class="obj lane"><div class="lh">${ic(l[0],15)}${l[1]}<b>0</b></div><div class="lc"></div></div>`).join('')}</div>`);qp.parentElement.appendChild(ln);
+      const lanes=$$('.lane',ln);lanes.forEach((l,k)=>l.animate([{opacity:0,transform:'translateY(20px)'},{opacity:1,transform:'none'}],{duration:400/S.speed,delay:k*90/S.speed,fill:'backwards'}));await wait(500);
+      const bs=lanes.map(l=>beam($('.qparts'),l,'b','t',1100));
+      await Promise.all(lanes.map(async(l,k)=>{const lc=$('.lc',l);const pool=[...HITS,...HITS].sort(()=>Math.random()-.5);
+        await Promise.all([countTo($('b',$('.lh',l)),L[k][2],1600),(async()=>{for(let j=0;j<4;j++){await wait(300+k*60);lc.insertAdjacentHTML('afterbegin',`<span>${pool[j][0]} · ${pool[j][1].split(' · ')[0]}</span>`)}})()])}));
+      bs.forEach(b=>b.stop());await wait(500)}},
+    {say:'Ranking what it found',done:'Top 4 kept, 57 set aside',run:async()=>{
+      const ln=$('.lanes');clearBeams();await A(ln,[{opacity:1,transform:'none'},{opacity:0,transform:'scale(.96)'}],350);ln.remove();
+      const shuffled=[3,0,5,2,4,1];
+      const rk=html(`<div class="obj rank">${shuffled.map(i=>`<div class="rk" data-i="${i}"><em>·</em><div><b style="font-weight:500">${HITS[i][0]}</b> <small>${HITS[i][1]}</small></div><div class="sbar"><i></i></div><em class="sc">0.00</em></div>`).join('')}</div>`);qp.parentElement.appendChild(rk);
+      await A(rk,[{opacity:0},{opacity:1}],300);cap.sub('Reading each passage next to the question');
+      for(const r of $$('.rk',rk)){const i=+r.dataset.i;$('.sbar i',r).style.width=(HITS[i][2]*100)+'%';$('.sc',r).textContent=HITS[i][2].toFixed(2);await wait(160)}
+      await wait(700);const rows=$$('.rk',rk),first=rows.map(r=>r.getBoundingClientRect().top);
+      rows.sort((a,b)=>a.dataset.i-b.dataset.i).forEach(r=>rk.appendChild(r));
+      rows.forEach((r,k)=>{const dy=first[shuffled.indexOf(+r.dataset.i)]-r.getBoundingClientRect().top;r.animate([{transform:`translateY(${dy}px)`},{transform:'none'}],{duration:700/S.speed,easing:'cubic-bezier(.2,0,0,1)'});$('em',r).textContent=k+1});
+      await wait(900);rows.forEach((r,k)=>{if(k>3)r.classList.add('cut')});await wait(600)}},
+    {say:'Reading the top 4 passages',done:'4 passages read in full',run:async()=>{
+      for(const r of $$('.rk:not(.cut)')){r.classList.add('reading');cap.sub(HITS[+r.dataset.i][0]);await wait(520);r.classList.remove('reading')}}},
+    {say:'Writing the answer',done:'Answer written: 3 sources cited',run:async()=>{
+      const rk=$('.rank');await A(rk,[{opacity:1},{opacity:0}],300);rk.remove();
+      const ab=html(`<div class="answerbox"><div class="srcs">${HITS.slice(0,4).map((h,k)=>`<div class="src" style="animation-delay:${k*.09}s"><span class="scite" style="margin:0 0 6px">${k+1}</span><b>${h[0]}</b><small>${h[1]}</small></div>`).join('')}</div><div class="obj sans" id="ans"></div></div>`);qp.parentElement.appendChild(ab);await wait(700);
+      const ans=$('#ans',ab);const parts=[['p','Two NDAs with Indian companies let confidentiality end before 3 years:'],['ul',''],['li','<b>Amazon India MNDA</b>: ends 2 years after each disclosure',1],['li','<b>Initech BioAnalytics</b>: 1 year in their paper; we countered with 3, they offered 2',2],['p','Lumora Analytics is fine: it survives 5 years.',3],['p2','Our playbook asks for 3 to 5 years.',4]];
+      let ul;for(const [t,txt,c] of parts){if(t==='ul'){ul=html('<ul></ul>');ans.appendChild(ul);continue}
+        const el=t==='li'?html('<li></li>'):t==='p2'?ans.lastElementChild:html('<p></p>');if(t==='li')ul.appendChild(el);else if(t==='p')ans.appendChild(el);
+        if(t==='p2')el.append(' ');const sp=html('<span class="sn"></span>');el.appendChild(sp);const words=txt.split(/(?=<b>)|(?<=<\/b>)| /);
+        let acc='';for(const w of words){acc+=(acc&&!w.startsWith('<b>')&&!acc.endsWith('</b>')?' ':acc.endsWith('</b>')?'':(acc?' ':''))+w;sp.innerHTML=acc;await wait(38)}
+        if(c)el.insertAdjacentHTML('beforeend',`<span class="scite">${c}</span>`);await wait(120)}}},
+    {say:'Checking every sentence against its source',done:'4 of 4 sentences backed by their source',run:async()=>{
+      for(const s of $$('#ans .sn')){s.classList.add('chk');cap.sub('"'+s.textContent.slice(0,60)+'…"');await wait(550)}await wait(400)}}
+  ]);
+  cap.finish('Answered with 3 sources');await wait(1100);await leave();
+  view.innerHTML=`<div class="chat"><div class="ubub">${Q}</div><div class="amsg"><div class="hi">${ic('sparkles',14)}</div><div class="answer" id="fa"><p>Two NDAs with Indian companies let confidentiality end before 3 years:</p><ul><li><b>Amazon India MNDA</b>: ends 2 years after each disclosure<span class="cite">1</span></li><li><b>Initech BioAnalytics</b>: 1 year in their paper; we countered with 3, they offered 2<span class="cite">2</span></li></ul><p>Lumora Analytics is fine: it survives 5 years.<span class="cite">3</span> Our playbook asks for 3 to 5 years.<span class="cite">4</span></p><div id="workHost"></div></div></div></div>`;
+  changed($('#fa'));workChip($('#workHost'),res);
+}
+
+/* ============================== controls ============================== */
+const SCENES=[['Move a request',scMove,0],['Upload a contract',scUpload,3],['Request to NDA',scDraft,2],['Review and redline',scReview,3],['Ask Aegis',scAsk,-1]];
+const navs=$$('.rail .nav');
+function go(i){
+  i=(i+SCENES.length)%SCENES.length;S.token++;S.scene=i;
+  cap.hide();clearBeams();sObj.replaceChildren();stage.classList.remove('on');document.body.classList.remove('staged');
+  $$('.modal-bg,.comet').forEach(n=>n.remove());$$('body>[style*="position: fixed"]').forEach(n=>{if(!n.id&&!n.classList.contains('peek'))n.remove()});
+  $$('#scB button').forEach((b,k)=>b.classList.toggle('on',k===i));
+  navs.forEach(n=>n.classList.toggle('on',n.dataset.go==String(i)||(i===2&&n.dataset.go==='0')||(i===3&&n.dataset.go==='1')));
+  history.replaceState(null,'','#'+(i+1));view.scrollTop=0;
+  SCENES[i][1]().catch(e=>{if(e!==ABORT)console.error(e)});
+}
+$('#scB').innerHTML=SCENES.map((s,k)=>`<button><span class="n">${k+1}</span><b>${s[0]}</b></button>`).join('');
+$$('#scB button').forEach((b,k)=>b.onclick=()=>go(k));
+$$('[data-go]').forEach(n=>n.onclick=()=>go(+n.dataset.go));
+$('#replay').onclick=()=>go(S.scene);
+$('#speed').onchange=e=>{S.speed=+e.target.value};
+$('#fail').onchange=e=>{S.fail=e.target.value};
+function setCalm(v){calm=v;document.documentElement.classList.toggle('calm',v);$('#motion').innerHTML=ic(v?'eye':'sparkles',14)+(v?'Calm motion':'Full motion')}
+$('#motion').onclick=()=>setCalm(!calm);
+function toggleTheme(){document.documentElement.classList.toggle('dark')}
+$('#themeBtn').onclick=toggleTheme;
+addEventListener('keydown',e=>{if(e.target.tagName==='SELECT')return;
+  if(e.key==='ArrowRight')go(S.scene+1);else if(e.key==='ArrowLeft')go(S.scene-1);else if(e.key==='r'||e.key==='R')go(S.scene);
+  else if(e.key==='d'||e.key==='D')$('#dock').classList.toggle('show');else if(e.key==='t'||e.key==='T')toggleTheme();
+  else if(e.key>='1'&&e.key<='5')go(+e.key-1);
+  else if(e.key===' '){const h=$('.hint');if(h){e.preventDefault();h.click()}}});
+paintIcons();setCalm(calm);
+if(document.documentElement.dataset.theme==='dark')toggleTheme();
+go(Math.max(0,(+location.hash.slice(1)||1)-1));
+</script>
+</body>
+</html>

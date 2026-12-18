@@ -126,7 +126,7 @@ def version_approval_state(db: Session, contract: Contract, version_id: str | No
 
     Approval belongs to a version: an edit makes a new version that nobody has approved. States:
 
-    * ``"none"``     — the contract never went through approval (a fast-lane NDA, or an override),
+    * ``"none"``     — the contract never went through approval (a workflow with no Approval step, or an override),
                        so there is no approval to be out of date;
     * ``"approved"`` — the version's latest submission is approved on every rung;
     * ``"pending"``  — it is with the approvers;

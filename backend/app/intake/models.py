@@ -213,6 +213,17 @@ class IntakeTask(TableNameMixin, IdMixin, OrgScopedMixin, ActorTrackedMixin, Tim
     effort_minutes = Column(Integer, nullable=False, default=0)
 
 
+class IntakeComment(TableNameMixin, IdMixin, OrgScopedMixin, ActorTrackedMixin, TimestampMixin, Base):
+    """A comment on a request itself. Comments used to live only on a workflow run, so a request with no
+    run had nowhere to write one, and the chat's "added as a comment" saved nothing."""
+
+    request_id = Column(
+        String(36), ForeignKey("intake_request.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    body = Column(Text, nullable=False)
+    visibility = Column(String(20), nullable=False, default="internal")
+
+
 class IntakeDocument(TableNameMixin, IdMixin, OrgScopedMixin, ActorTrackedMixin, TimestampMixin, Base):
     """An attachment on a request. Text is extracted on upload and folded into
     the ticket so the triage agents read what the requester attached."""

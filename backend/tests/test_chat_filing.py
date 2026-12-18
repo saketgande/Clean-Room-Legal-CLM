@@ -27,7 +27,7 @@ def test_a_purchase_without_vendor_value_or_date_is_refused():
 
 
 def test_department_and_a_real_description_are_always_required():
-    msg = refusal(**{**FULL, "department": None, "description": "buy stuff"})
+    msg = refusal(**{**FULL, "department": None, "description": "buy stuff"}).lower()
     assert "department" in msg and "what exactly is needed" in msg
 
 
@@ -46,7 +46,9 @@ def test_a_complete_request_may_be_filed_and_its_facts_reach_the_description():
 def test_a_vendor_purchase_has_its_own_label_not_contract_review():
     """The chat filed purchases as 'Contract Review'; the wizard's labels are now the allowed ones."""
     assert canonical_label("new agreement · buying from a vendor") == "New agreement · Buying from a vendor"
-    assert refusal(**{**FULL, "type_label": "New agreement · Buying from a vendor"}) is None
+    vendor = {"paper": "Our template", "value": "300000", "currency": "INR", "term": "No end date (evergreen)",
+              "buying": "Goods", "payment_terms": "30 days"}
+    assert refusal(**{**FULL, "type_label": "New agreement · Buying from a vendor", "answers": vendor}) is None
     assert canonical_label("Statement of Work Request") == "Statement of Work Request"
     assert canonical_label("Contract Review") is None
 

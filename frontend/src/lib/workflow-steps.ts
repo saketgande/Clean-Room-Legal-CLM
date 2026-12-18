@@ -98,6 +98,7 @@ export function readableResult(res: Record<string, unknown> | null | undefined):
   push("Severity", res.severity);
   if (res.notification_required != null) push("Breach notice", res.notification_required ? "required" : "not required");
   push("Summary", res.summary);
+  if (Number(res.suggested_changes) > 0) push("Suggested changes", `${res.suggested_changes} on the contract — open it to accept or reject them`);
   const list = [res.top_drivers, res.affected_data_categories, res.statutory_deadlines].find((v) => Array.isArray(v) && v.length);
   if (Array.isArray(list)) {
     const items = list.map(driverText).filter((t): t is string => !!t).slice(0, 3);

@@ -185,6 +185,25 @@ def test_the_engine_closes_the_request_when_it_walks_off_the_end_of_the_flow(db)
     assert request.status == "closed"
 
 
+def test_closing_the_request_does_not_cancel_the_run_that_just_finished(db):
+    """The app's session does not autoflush (core/database.py), so when the last step closes the
+    request, the run that just finished still reads "running" in the database; cancel_runs_for_request
+    found it and saved every finished contract workflow as cancelled ("Workflow cancelled" and
+    "In progress" on a signed request). This fixture's session autoflushes, so turn that off here."""
+    w = World(db)
+    contract = w.contract()
+    request = w.request(contract=contract)
+    run = w.run(request, status="running", contract=contract, steps=[])
+
+    with db.no_autoflush:
+        asyncio.run(advance_run(db, run=run, actor=w.user))
+    db.flush()
+    db.refresh(run)
+
+    assert run.status == "complete"
+    assert request.status == "closed"
+
+
 # --- requests that finished before this fix ---------------------------------------
 
 def test_the_repair_closes_old_finished_requests_and_only_those(db):

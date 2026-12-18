@@ -33,7 +33,7 @@ export NEXT_PUBLIC_API_BASE_URL="${NEXT_PUBLIC_API_BASE_URL:-http://localhost:80
 # backend/.env is written for the Docker stack (ENVIRONMENT=production, and
 # DATABASE_URL/REDIS_URL pointing at the compose service names). Real env vars
 # outrank the env file in pydantic-settings, so the exports above already
-# redirect the app at localhost. These mirror docker-compose.override.yml's
+# redirect the app at localhost. These mirror docker-compose.yml's
 # x-dev-app-env so a native dev run behaves like `make dev` instead of booting
 # with production hardening and RBAC on.
 if [ "$ENVIRONMENT" = "development" ]; then

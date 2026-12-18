@@ -121,6 +121,20 @@ def triage(db: Session, request: IntakeRequest, *, claude_client=None) -> dict:
         set_up = None
     if set_up:
         result["flow_suggestion"] = set_up
+    return drop_answered(request, result)
+
+
+def drop_answered(request: IntakeRequest, result: dict) -> dict:
+    """Missing items the requester has since answered (``field_values.missing_info_answers``, keyed by
+    the item's text) are not missing: the model re-lists them however it is told, and then the warning
+    and the held workflow never cleared."""
+    answered = {str(k).strip().lower() for k, v in
+                ((request.field_values or {}).get("missing_info_answers") or {}).items() if str(v or "").strip()}
+    u = result.get("understanding")
+    if not answered or not isinstance(u, dict):
+        return result
+    u["missing_info"] = [m for m in u.get("missing_info") or [] if m.strip().lower() not in answered]
+    result["needs_info"] = bool(u["missing_info"])
     return result
 
 

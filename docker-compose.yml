@@ -1,51 +1,61 @@
-# AEGIS Legal CLM — full local stack in Docker.
+# AEGIS Legal CLM — the local DEVELOPMENT stack, in one file.
 #
-# Everything (Postgres, Redis, API, Celery worker + beat, web) runs in containers.
+#   docker compose up -d          (or: make dev / make dev-build)
+#   open http://localhost:3000    (API: http://localhost:8000)
 #
-# Quick start:
-#   cp backend/.env.example backend/.env   # then edit backend/.env
-#   docker compose up -d --build
-#   open http://localhost:3000     (API: http://localhost:8000)
+# Everything (Postgres, Redis, API, Celery worker + beat, web) runs in containers,
+# with the source bind-mounted and hot reload on. Production is a separate file:
+# deploy/docker-compose.prod.yml (make prod / make prod-build).
 #
-# All backend app config comes from backend/.env. The networking/storage vars
-# below are pinned here (they point at the compose service names + the contracts
-# volume) so they're always correct regardless of the env file.
+# App config (API keys, secrets, model, integration mocks) comes from backend/.env.
+# The vars below only pin what must be right in Docker (service names, the contracts
+# volume) and the local-safe web settings. Integration mocks are NOT set here, so they
+# follow backend/.env (real keys -> real Claude/Reducto/Resend).
 #
-#   docker compose up -d                        (this file + docker-compose.override.yml) -> DEVELOPMENT
-#   docker compose -f docker-compose.yml up -d  (this file ALONE)                          -> PRODUCTION
-#
-# ENVIRONMENT is pinned to "production" below so that running this file
-# without the dev override ALWAYS gets validate_runtime_settings()'s
-# production hardening checks (rejects default secrets, wildcard CORS/hosts,
-# mock integrations left on, insecure cookies, etc.) — regardless of whatever
-# ENVIRONMENT= backend/.env itself happens to say. docker-compose.override.yml
-# overrides this back to "development" for the dev path.
+# FORCE_POLLING / USEPOLLING are set because file-change events from the macOS host
+# don't reliably reach the Linux containers; polling makes reload work.
 
 name: aegis
+
+# Local-safe runtime/web settings. ENVIRONMENT is "development" so
+# validate_runtime_settings() doesn't demand the full production hardening (HTTPS URLs,
+# secure cookies, non-wildcard hosts…) that can't be satisfied on localhost.
+x-dev-app-env: &dev_app_env
+  DATABASE_URL: postgresql+psycopg://legal_clm:legal_clm@postgres:5432/legal_clm
+  REDIS_URL: redis://redis:6379/0
+  STORAGE_ROOT: /data/contracts
+  ALLOW_LOCAL_STORAGE_IN_PRODUCTION: "true"
+  ENVIRONMENT: development
+  DEBUG: "true"
+  APP_BASE_URL: http://localhost:3000
+  CORS_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
+  ALLOWED_HOSTS: "*"
+  FORCE_HTTPS: "false"
+  REFRESH_COOKIE_SECURE: "false"
+  EXPOSE_REFRESH_TOKEN_IN_BODY: "true"
+  # Every permission check passes, so local dev can walk every screen without
+  # seeding roles. Dev-only: validate_runtime_settings() refuses to boot
+  # staging/production with this set, so it cannot ride along to a real deploy.
+  DISABLE_RBAC: "false"
+  # Demo agents default off (production posture); dev wants them visible.
+  INTAKE_DEMO_AGENTS: "true"
+  # The Word editor in the contract page (the onlyoffice service below).
+  ONLYOFFICE_URL: http://localhost:8082
+  ONLYOFFICE_JWT_SECRET: "${ONLYOFFICE_JWT_SECRET:-aegis-dev-onlyoffice-secret-local-only}"
+
+x-dev-watch-env: &dev_watch_env
+  <<: *dev_app_env
+  WATCHFILES_FORCE_POLLING: "true"
 
 x-backend: &backend
   build:
     context: ./backend
-    # Pinned so the dev stage at the end of the Dockerfile is never the
-    # implicit default target for a production build.
     target: runtime
   image: aegis/backend:local
-  # Single source of truth for app config (keys, secrets, model, integration
-  # mocks). Compose reads it from the host, so it works in dev and prod modes.
+  # Single source of truth for app config (keys, secrets, model, integration mocks).
   env_file:
     - ./backend/.env
-  # Container-only overrides: point at the in-stack services + volume, and
-  # force production mode by default (see header comment). These take
-  # precedence over whatever backend/.env itself says for these keys.
-  environment:
-    DATABASE_URL: postgresql+psycopg://legal_clm:legal_clm@postgres:5432/legal_clm
-    REDIS_URL: redis://redis:6379/0
-    STORAGE_ROOT: /data/contracts
-    ENVIRONMENT: production
-    # This file runs one backend and one worker on one host, sharing the
-    # `contracts` volume, so local-disk storage is safe here. Running more than
-    # one backend host? Set STORAGE_BACKEND=s3 and remove this line.
-    ALLOW_LOCAL_STORAGE_IN_PRODUCTION: "true"
+  environment: *dev_app_env
   restart: unless-stopped
 
 services:
@@ -55,11 +65,6 @@ services:
       POSTGRES_USER: legal_clm
       POSTGRES_PASSWORD: legal_clm
       POSTGRES_DB: legal_clm
-    # Internal-only: the app reaches this at postgres:5432 over the compose
-    # network, so the port is NOT published to the host (avoids clashing with a
-    # local Postgres or another project's container). To inspect from the host,
-    # uncomment and use an unused host port, e.g.:
-    #   ports: ["5434:5432"]
     ports: ["5432:5432"]
     volumes:
       - pgdata:/var/lib/postgresql/data
@@ -72,10 +77,6 @@ services:
   redis:
     image: redis:7-alpine
     command: ["redis-server", "--appendonly", "yes"]
-    # Internal-only (reached at redis:6379 over the compose network); not
-    # published to the host. To inspect from the host, uncomment with an unused
-    # host port, e.g.:
-    #   ports: ["6380:6379"]
     ports: ["6379:6379"]
     volumes:
       - redisdata:/data
@@ -86,22 +87,34 @@ services:
       retries: 12
 
   # One-shot: apply Alembic migrations, then exit. Everything that needs the
-  # schema waits for this to complete successfully.
+  # schema waits for this. Runs from the live source, so edited migrations apply.
   migrate:
     <<: *backend
     command: ["alembic", "upgrade", "head"]
     restart: "no"
+    volumes:
+      - ./backend:/app
     depends_on:
       postgres:
         condition: service_healthy
 
   backend:
     <<: *backend
-    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    # The dev stage adds pytest/ruff, so the documented test commands run
+    # against the container instead of needing a hand-installed toolchain.
+    build:
+      context: ./backend
+      target: dev
+    image: aegis/backend:dev
+    command:
+      ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000",
+       "--reload", "--reload-dir", "/app/app"]
+    environment: *dev_watch_env
     ports:
       - "8000:8000"
     volumes:
       - contracts:/data/contracts
+      - ./backend:/app
     depends_on:
       postgres:
         condition: service_healthy
@@ -118,12 +131,15 @@ services:
 
   worker:
     <<: *backend
-    # 12 slots: Ask Aegis answers run here (one slot each, mostly waiting on the
-    # AI provider) alongside document jobs. Sized for ~10 people asking at once
-    # plus spare; idle cost measured at ~140 MiB per slot (2026-10-05).
-    command: ["celery", "-A", "app.jobs.celery_app.celery_app", "worker", "--loglevel=info", "--concurrency=12"]
+    # watchfiles restarts the Celery worker whenever app/ changes.
+    command:
+      ["watchfiles",
+       "celery -A app.jobs.celery_app.celery_app worker --loglevel=info --concurrency=4",
+       "/app/app"]
+    environment: *dev_watch_env
     volumes:
       - contracts:/data/contracts
+      - ./backend:/app
     depends_on:
       postgres:
         condition: service_healthy
@@ -134,7 +150,13 @@ services:
 
   beat:
     <<: *backend
-    command: ["celery", "-A", "app.jobs.celery_app.celery_app", "beat", "--loglevel=info", "--schedule=/tmp/celerybeat-schedule"]
+    command:
+      ["watchfiles",
+       "celery -A app.jobs.celery_app.celery_app beat --loglevel=info --schedule=/tmp/celerybeat-schedule",
+       "/app/app"]
+    environment: *dev_watch_env
+    volumes:
+      - ./backend:/app
     depends_on:
       redis:
         condition: service_healthy
@@ -144,33 +166,48 @@ services:
   frontend:
     build:
       context: ./frontend
-    image: aegis/frontend:local
+      target: dev
+    image: aegis/frontend:dev
+    command: ["npm", "run", "dev"]
+    environment:
+      NODE_ENV: development
+      # Reliable HMR/file-watching for Next.js inside Docker on macOS.
+      WATCHPACK_POLLING: "true"
+      CHOKIDAR_USEPOLLING: "true"
     ports:
       - "3000:3000"
+    volumes:
+      - ./frontend:/app
+      # Anonymous volumes keep the image's node_modules + build cache, so the
+      # host (which has neither) doesn't shadow them.
+      - /app/node_modules
+      - /app/.next
     depends_on:
       backend:
         condition: service_healthy
+    # `next dev` compiles a route on first hit, so give it a longer warm-up.
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 10s
       timeout: 5s
-      retries: 12
-      start_period: 20s
+      retries: 18
+      start_period: 60s
     restart: unless-stopped
 
-  # Intake MCP tool server (specs/007-intake-mcp-server). Stateless proxy to the
-  # backend API: no database, no secrets, no env_file (the caller's API key arrives
-  # on each request). Deliberately NOT built on the x-backend anchor.
-  # Opt-in: it does not start with the stack. Enable it when a client wants to connect
-  # their own agents:  docker compose --profile mcp up -d mcp   (or COMPOSE_PROFILES=mcp).
+  # Intake MCP tool server (specs/007-intake-mcp-server), with the source mounted and
+  # --reload. Opt-in: docker compose --profile mcp up -d mcp
+  # NOTE: DISABLE_RBAC is on in this stack, so an agent identity's least-privilege
+  # role is NOT enforced here; verify agent identities with RBAC on
+  # (see mcp-server/AGENT_IDENTITY.md).
   mcp:
     profiles: ["mcp"]
     build:
       context: ./mcp-server
-      target: runtime
-    image: aegis/mcp:local
-    # Loopback only: agents send their Bearer clm_ key here, so the only way in from
-    # outside the host is nginx over TLS (deploy/nginx/aegis.conf -> 127.0.0.1:8001).
+      target: dev
+    image: aegis/mcp:dev
+    command:
+      ["uvicorn", "aegis_intake_mcp.server:app", "--host", "0.0.0.0", "--port", "8001",
+       "--reload", "--reload-dir", "/app/aegis_intake_mcp"]
     ports:
       - "127.0.0.1:8001:8001"
     environment:
@@ -179,22 +216,24 @@ services:
       AEGIS_CONNECT_TIMEOUT_SECONDS: "5"
       AEGIS_READ_TIMEOUT_SECONDS: "15"
       AEGIS_WRITE_TIMEOUT_SECONDS: "45"
-      # Production: add the public host (e.g. aegis.ctpsandbox.com) to this list.
       MCP_ALLOWED_HOSTS: localhost:8001,127.0.0.1:8001,mcp:8001
       MCP_HOST: 0.0.0.0
       MCP_PORT: "8001"
-      LOG_LEVEL: INFO
+      LOG_LEVEL: DEBUG
+      WATCHFILES_FORCE_POLLING: "true"
+    volumes:
+      - ./mcp-server/aegis_intake_mcp:/app/aegis_intake_mcp
     depends_on:
       backend:
         condition: service_healthy
-    # The slim image has no curl, so the probe uses Python. /readyz also checks the backend.
     healthcheck:
       test: ["CMD", "python", "-c", "import sys,urllib.request as u; sys.exit(0 if u.urlopen('http://localhost:8001/readyz', timeout=4).status == 200 else 1)"]
       interval: 10s
       timeout: 5s
       retries: 12
       start_period: 15s
-    read_only: true
+    # --reload needs a writable tree for its watcher, so no read-only root here.
+    read_only: false
     tmpfs:
       - /tmp:size=16m
     cap_drop:
@@ -202,6 +241,24 @@ services:
     security_opt:
       - no-new-privileges:true
     restart: unless-stopped
+
+  # The Word editor on the contract page (contract_files/editor.py): ONLYOFFICE Docs
+  # Community. Opt-in — it wants ~2 GB of memory:
+  #   docker compose --profile editor up -d onlyoffice
+  # AGPL-3.0, run unmodified as its own service. The secret above is a local default.
+  onlyoffice:
+    # Built from the stock image with metric-compatible fonts added; see the
+    # Dockerfile for why a contract looks wrong without them.
+    build: ./deploy/onlyoffice
+    image: aegis-documentserver:local
+    profiles: ["editor"]
+    ports:
+      - "8082:80"
+    environment:
+      JWT_ENABLED: "true"
+      JWT_SECRET: "${ONLYOFFICE_JWT_SECRET:-aegis-dev-onlyoffice-secret-local-only}"
+      # It fetches files from, and saves back to, the backend on this private network.
+      ALLOW_PRIVATE_IP_ADDRESS: "true"
 
 volumes:
   pgdata:

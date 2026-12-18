@@ -101,7 +101,7 @@ class World:
         self.db.flush()
         return pv
 
-    def version(self, text: str = TEXT) -> ContractVersion:
+    def version(self, text: str = TEXT, *, method: str = "text") -> ContractVersion:
         c = self.contract
         stored = StorageObject(org_id=self.org_id, storage_key=f"test/{uuid.uuid4().hex}",
                                filename="NDA.docx", mime_type="application/octet-stream",
@@ -119,7 +119,7 @@ class World:
         self.db.add(version)
         self.db.flush()
         snap = ContractTextSnapshot(org_id=self.org_id, contract_id=c.id, contract_version_id=version.id,
-                                    extraction_method="text", text=text)
+                                    extraction_method=method, text=text)
         self.db.add(snap)
         self.db.flush()
         version.text_snapshot_id = snap.id
@@ -210,7 +210,7 @@ def test_needs_review_run_counts_but_floors_at_medium(db):
 
 def test_waived_high_still_high_and_named_as_conceded(db):
     """A concession leaves the deviating wording in; whoever conceded must not be
-    able to send their own concession down the fast lane."""
+    be able to make their own concession read as low risk."""
     w = World(db)
     w.run(w.version(), devs=(("high", "waived"), ("low", "open")))
     out = contract_risk(db, w.contract)
@@ -224,7 +224,7 @@ def test_a_fixed_high_still_counts_until_its_new_version_lands(db):
     """Accepting our wording for one issue marks it "fixed" at once, but the edit lands
     in a new version only when the batch is decided; meanwhile the deviating wording is
     still in this text. Treating "fixed" as resolved dropped the band (even to low) on
-    unchanged text, which the fast lane and authority read."""
+    unchanged text, which authority reads."""
     w = World(db)
     w.run(w.version(), devs=(("high", "fixed"), ("low", "open")))
     out = contract_risk(db, w.contract)
@@ -253,3 +253,16 @@ def test_refresh_caches_band_and_clears_score(db):
     w.run(db.get(ContractVersion, w.contract.current_authoritative_version_id), devs=(("high", "open"),))
     refresh_contract_risk(db, w.contract)
     assert (w.contract.risk_band, w.contract.risk_level) == ("high", "high")
+
+
+def test_accepting_the_reviews_changes_needs_no_new_review(db):
+    """Accepting the review's own suggestions made new text, so the review stopped counting and a
+    paid re-review ran after every accept. The review still covers the accepted version: its fixed
+    finding closes, the rest stand; only a person's own edit after that needs a new review."""
+    w = World(db)
+    w.run(w.version(), devs=(("high", "fixed"), ("medium", "open")))
+    w.version(TEXT + " Our wording.", method="accepted_redline_text")
+    out = contract_risk(db, w.contract)
+    assert out["band"] == "medium" and out["counts"]["high"] == 0
+    w.version(TEXT + " Our wording. And a change of my own.")
+    assert contract_risk(db, w.contract)["band"] == "unknown"

@@ -28,6 +28,9 @@ from app.intake.schemas import (
     PartiesUpdate,
     PromoteRequest,
     RequestActivityResponse,
+    RequestAnswers,
+    RequestCommentCreate,
+    RequestCommentResponse,
     RequestCounterpartyResponse,
     RequestCreate,
     RequestCreateResponse,
@@ -299,6 +302,45 @@ def request_activity(
 
     r = intake_service.get_request(user=current_user, request_id=request_id)
     return build(intake_service.db, user=current_user, request=r)
+
+
+@router.post("/requests/{request_id}/answers", response_model=RequestResponse)
+def answer_request(
+    request_id: str,
+    payload: RequestAnswers,
+    request: Request,
+    intake_service: IntakeService = Depends(get_intake_service),
+    current_user=Depends(_CREATE),
+):
+    """Answers to a request's questions. The requester may answer on their own request without
+    intake:update (decided 2026-12-08); anyone else needs it. The service decides."""
+    return intake_service.answer_request(
+        actor=current_user, request_id=request_id, field_values=payload.field_values,
+        missing_info_answers=payload.missing_info_answers, description=payload.description,
+        http_request_id=_req_id(request))
+
+
+@router.get("/requests/{request_id}/comments", response_model=list[RequestCommentResponse])
+def list_request_comments(
+    request_id: str,
+    intake_service: IntakeService = Depends(get_intake_service),
+    current_user=Depends(_CREATE),
+):
+    """Comments on the request itself; get_request decides who may read them (staff or the requester)."""
+    return intake_service.list_comments(actor=current_user, request_id=request_id)
+
+
+@router.post("/requests/{request_id}/comments", response_model=RequestCommentResponse,
+             status_code=status.HTTP_201_CREATED)
+def add_request_comment(
+    request_id: str,
+    payload: RequestCommentCreate,
+    request: Request,
+    intake_service: IntakeService = Depends(get_intake_service),
+    current_user=Depends(_CREATE),
+):
+    return intake_service.add_comment(actor=current_user, request_id=request_id, body=payload.body,
+                                      http_request_id=_req_id(request))
 
 
 @router.get("/requests/{request_id}/counterparty", response_model=RequestCounterpartyResponse)

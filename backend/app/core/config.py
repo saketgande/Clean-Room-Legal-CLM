@@ -191,13 +191,6 @@ class Settings(BaseSettings):
     # Per-stage lifecycle SLAs (days). The daily sweep notifies the contract
     # owner when a stage SLA is breached and escalates to org admins after
     # sla_escalation_after_days more days. Format: "stage:days,stage:days".
-    # NDA fast-lane: a low-risk NDA under the value cap with no open
-    # high-severity deviations skips Approval entirely (straight to Signature),
-    # with a full audit trail. The Ironclad-style "routine contracts route
-    # themselves" behavior.
-    nda_fast_lane_enabled: bool = True
-    nda_fast_lane_max_value: float = 50_000.0
-
     stage_sla_days: str = "intake:3,drafting:7,review:7,approval:3,signature:5"
     sla_escalation_after_days: int = 3
 
@@ -475,7 +468,7 @@ def validate_runtime_settings(settings: Settings) -> None:
     if settings.allow_mock_embeddings:
         problems.append("disable ALLOW_MOCK_EMBEDDINGS (writes meaningless vectors)")
     # With the editor on, this secret is all that makes a save callback
-    # trustworthy; the local default is published in docker-compose.override.yml.
+    # trustworthy; the local default is published in docker-compose.yml.
     if settings.onlyoffice_url and (
         not settings.onlyoffice_jwt_secret
         or settings.onlyoffice_jwt_secret == "aegis-dev-onlyoffice-secret-local-only"

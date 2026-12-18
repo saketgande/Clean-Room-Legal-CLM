@@ -991,7 +991,7 @@ class AIController:
             self._json_tool_result(contract_summaries or []),
             (
                 f"{inventory_heading} resolve a name with find_contracts to get a handle; "
-                "use my_attention_items for what-needs-attention questions and list_obligations "
+                "use my_work for what-needs-attention questions and list_obligations "
                 "for due-date questions):"
             ),
             self._json_tool_result(contract_inventory or []),
@@ -1582,6 +1582,12 @@ class AIController:
                 value = getattr(metadata, field)
                 if value is None:
                     continue
+                if field == "counterparty_name" and db is not None:
+                    from app.parties.service import our_entity_named
+
+                    # Our own company is never the counterparty; the suggestion stays visible above.
+                    if our_entity_named(db, contract.org_id, value):
+                        continue
                 if getattr(contract, field) in (None, "") or sources.get(field) == "ai":
                     setattr(contract, field, value)
                     sources[field] = "ai"

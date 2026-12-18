@@ -174,12 +174,13 @@ def handle_selects(conn):
 
 def test_query_contracts_is_registered_runs_without_asking_and_is_dispatched():
     """A tool added to the registry but missing from the dispatch chain silently answers
-    "feature_not_enabled"; one registered READ_ONLY would hide that it can spend tokens."""
+    "feature_not_enabled". It is filed read-only: it changes nothing anyone made, so it never asks and a
+    repeat always runs fresh (following the reading under way); what it spends is stated in its answer."""
     spec = tool_registry.get("query_contracts")
 
-    assert spec.category == AssistantToolCategory.MUTATING
+    assert spec.category == AssistantToolCategory.READ_ONLY
     assert spec.required_permission == "assistant:use"
-    assert spec.requires_confirmation is False
+    assert spec.requires_confirmation is False and spec.mode({}) == "read"
     assert 'tool_name == "query_contracts"' in inspect.getsource(tr.ToolRuntime._execute_validated)
 
 

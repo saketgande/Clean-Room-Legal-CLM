@@ -33,7 +33,7 @@ EXPOSE 8001
 CMD ["uvicorn", "aegis_intake_mcp.server:app", "--host", "0.0.0.0", "--port", "8001"]
 
 # --- dev: runtime + test/lint tooling --------------------------------------
-# Selected by docker-compose.override.yml (target: dev). Never the default, so a plain
+# Selected by docker-compose.yml (target: dev). Never the default, so a plain
 # production build cannot pick it up.
 FROM runtime AS dev
 USER root

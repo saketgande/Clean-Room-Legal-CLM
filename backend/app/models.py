@@ -60,6 +60,7 @@ from app.drafting_templates.models import (
 )
 from app.grants.models import ResourceGrant
 from app.intake.models import (
+    IntakeComment,
     IntakeDocument,
     IntakeDraft,
     IntakeHandoff,
@@ -167,6 +168,7 @@ __all__ = [
     "DraftingTemplateVersion",
     "EthicalWall",
     "EthicalWallPrincipal",
+    "IntakeComment",
     "IntakeDocument",
     "IntakeDraft",
     "IntakeHandoff",

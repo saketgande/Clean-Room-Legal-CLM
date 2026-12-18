@@ -75,7 +75,7 @@ def test_f04_tool_without_flag_uses_static_default_and_skips_db():
 
 def test_f04_admin_setting_false_disables_a_flagged_tool():
     """An AdminSetting of value=False disables a flagged tool even if default-on."""
-    spec = tool_registry.get("generate_contract_docx")  # has feature_flag
+    spec = tool_registry.get("edit_contract")  # has feature_flag
     assert spec.feature_flag is not None
     disabled = _StubDB(types.SimpleNamespace(value=False))
     assert is_tool_enabled(disabled, org_id="org-A", spec=spec) is False
@@ -83,13 +83,13 @@ def test_f04_admin_setting_false_disables_a_flagged_tool():
 
 def test_f04_absent_setting_falls_back_to_default():
     """With no AdminSetting row, a flagged tool falls back to its static default."""
-    spec = tool_registry.get("generate_contract_docx")
+    spec = tool_registry.get("edit_contract")
     assert is_tool_enabled(_StubDB(None), org_id="org-A", spec=spec) is spec.enabled_by_default
 
 
 def test_f04_string_false_value_disables_not_failopen():
     """A flag stored as the JSON STRING "false" must disable the tool, not fail open (bool("false") is True)."""
-    spec = tool_registry.get("generate_contract_docx")
+    spec = tool_registry.get("edit_contract")
     for falsey in ("false", "False", "0", "off", "no", ""):
         db = _StubDB(types.SimpleNamespace(value=falsey))
         assert is_tool_enabled(db, org_id="org-A", spec=spec) is False, falsey

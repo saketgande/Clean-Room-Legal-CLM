@@ -58,6 +58,7 @@ type TimelineBlock =
         summary?: string;
         request_id?: string;
         request_ref?: string;
+        link?: string;
       };
     };
 
@@ -110,6 +111,7 @@ interface PickerPlaybook {
   name: string;
   status: string;
   description: string | null;
+  recommended?: boolean;
   versions: PickerPlaybookVersion[];
 }
 type DocTabKind = "draft" | "redline" | "document";
@@ -1195,10 +1197,9 @@ export function AssistantWorkspace() {
                         (it) => it.tool?.status === "running",
                       )?.tool?.name;
                       const LONG_OPS = [
-                        "generate_contract_docx",
+                        "draft_contract",
                         "edit_contract",
-                        "redline_against_playbook",
-                        "run_playbook_review",
+                        "playbook_review",
                         "redraft_contract",
                       ];
                       return (
@@ -1231,7 +1232,7 @@ export function AssistantWorkspace() {
                           `Redline this contract against the "${pb.name}" playbook ` +
                             `(playbook_id=${pb.playbook_id}, ` +
                             `playbook_version_id=${ver.playbook_version_id}). ` +
-                            `Call redline_against_playbook with those exact IDs.`,
+                            `Call playbook_review with redline true and those exact IDs.`,
                         );
                       }}
                     />
@@ -1517,23 +1518,17 @@ type ItemGroup =
 
 // Mike-style human labels for tool steps, instead of raw tool names.
 const TOOL_LABELS: Record<string, [string, string]> = {
-  generate_contract_docx: ["Drafting the contract", "Drafted the contract"],
+  draft_contract: ["Drafting the contract", "Drafted the contract"],
   edit_contract: [
     "Preparing tracked changes",
     "Proposed tracked changes",
   ],
-  redline_against_playbook: [
-    "Redlining against the playbook",
-    "Redline ready",
-  ],
-  run_playbook_review: [
+  playbook_review: [
     "Reviewing against the playbook",
     "Playbook review complete",
   ],
   read_contract: ["Reading the contract", "Read the contract"],
-  find_in_contract: ["Searching the contract", "Searched the contract"],
-  list_contract_versions: ["Checking the versions", "Checked the versions"],
-  compare_contract_versions: ["Comparing the versions", "Compared the versions"],
+  contract_versions: ["Checking the versions", "Checked the versions"],
   ask_contract_brain: [
     "Consulting Contract Brain",
     "Consulted Contract Brain",
@@ -1544,46 +1539,48 @@ const TOOL_LABELS: Record<string, [string, string]> = {
     "Obligations extracted",
   ],
   list_playbooks: ["Looking up playbooks", "Found playbooks"],
-  list_workflows: ["Looking up prompts", "Found prompts"],
-  get_contract_status: [
-    "Checking contract status",
-    "Checked contract status",
+  get_contract_overview: [
+    "Checking the contract",
+    "Checked the contract",
   ],
-  create_tabular_review: [
-    "Building tabular review",
-    "Tabular review created",
-  ],
-  read_table_cells: ["Reading review table", "Read review table"],
-  replicate_contract_version: [
-    "Duplicating the contract",
-    "Contract duplicated",
-  ],
-  run_workflow: ["Running the prompt", "Prompt complete"],
+  review_suggestions: ["Checking the suggestions", "Checked the suggestions"],
+  contract_comments: ["Checking the comments", "Checked the comments"],
+  tabular_review: ["Working on the review table", "Review table ready"],
   send_for_signature: ["Sending for signature", "Sent for signature"],
+  signature_status: ["Checking signature status", "Checked signature status"],
+  share_contract: ["Sharing the contract", "Contract shared"],
   create_intake_request: ["Raising the request", "Request raised"],
-  get_intake_request: ["Looking up the request", "Found the request"],
-  list_my_requests: ["Finding your requests", "Found your requests"],
-  start_intake_workflow: ["Starting the workflow", "Workflow started"],
-  advance_intake_workflow: ["Advancing the workflow", "Workflow advanced"],
-  create_workflow: ["Building the workflow", "Workflow built"],
+  get_request: ["Looking up the request", "Found the request"],
+  find_requests: ["Finding requests", "Found requests"],
+  get_request_form: ["Checking what the request needs", "Listed what the request needs"],
+  update_intake_request: ["Updating the request", "Request updated"],
+  add_request_comment: ["Adding the comment", "Comment added"],
+  draft_contract_from_request: ["Drafting the contract", "Contract drafted"],
+  request_workflow: ["Working on the workflow", "Workflow updated"],
+  assign_request: ["Assigning the request", "Request assigned"],
+  request_tasks: ["Updating the tasks", "Tasks updated"],
   decide_approval: ["Recording the decision", "Decision recorded"],
-  list_my_approvals: ["Checking your approvals", "Found your approvals"],
-  reassign_request: ["Reassigning the request", "Request reassigned"],
-  complete_task: ["Completing the task", "Task completed"],
   advance_contract_stage: ["Advancing the contract", "Contract advanced"],
-  add_contract_comment: ["Adding your comment", "Comment added"],
-  send_for_negotiation: ["Sending for negotiation", "Sent for negotiation"],
-  get_signature_link: ["Fetching the signing link", "Signing link ready"],
-  get_signature_status: ["Checking signature status", "Checked signature status"],
-  list_notices: ["Looking up notices", "Found notices"],
-  create_notice: ["Logging the notice", "Notice logged"],
+  find_notices: ["Looking up notices", "Found notices"],
   draft_notice_response: ["Drafting a response", "Response drafted"],
   read_notice: ["Reading the notice", "Read the notice"],
-  complete_obligation: ["Completing the obligation", "Obligation completed"],
-  list_renewals: ["Looking up renewals", "Found renewals"],
+  update_obligation: ["Updating the obligation", "Obligation updated"],
   list_obligations: ["Looking up obligations", "Found obligations"],
   find_contracts: ["Searching contracts", "Found contracts"],
-  my_attention_items: ["Checking what needs you", "Found your items"],
+  my_work: ["Checking what needs you", "Found your items"],
+  log_notice: ["Logging the notice", "Notice logged"],
+  notice_action: ["Updating the notice", "Notice updated"],
+  notice_deadlines_and_hearings: ["Checking the notice's dates", "Checked the notice's dates"],
+  find_party: ["Looking up parties", "Found parties"],
+  save_party: ["Saving the party", "Party saved"],
+  get_approval_chain: ["Checking the approvals", "Checked the approvals"],
+  decide_renewal: ["Working on the renewal", "Renewal updated"],
+  find_trademarks: ["Looking up trademarks", "Found trademarks"],
+  file_trademark_request: ["Filing the trademark", "Trademark filed"],
+  trademark_clearance: ["Running clearance checks", "Clearance checked"],
+  search_everything: ["Searching everywhere", "Searched everywhere"],
+  get_related: ["Finding what is linked", "Found what is linked"],
+  legal_dashboard: ["Pulling the dashboard", "Dashboard ready"],
 };
 
 // Tools whose result the user should be able to open. Intake-request tools
@@ -1757,19 +1754,34 @@ const AA_CSS = `
 
 const REQUEST_RESULT_TOOLS = new Set([
   "create_intake_request",
-  "get_intake_request",
-  "start_intake_workflow",
-  "advance_intake_workflow",
+  "get_request",
+  "request_workflow",
+  "update_intake_request",
+  "add_request_comment",
+  "draft_contract_from_request",
 ]);
 const CONTRACT_OPEN_TOOLS = new Set([
   "read_contract",
-  "find_in_contract",
-  "get_contract_status",
-  "list_contract_versions",
-  "compare_contract_versions",
+  "draft_contract_from_request",
+  "get_contract_overview",
+  "contract_versions",
 ]);
 
 type OpenLink = { key: string; href: string; label: string };
+
+// Tools whose result carries `link`, the app page the record is on (the runner persists it).
+const PAGE_LINK_LABELS: Record<string, string> = {
+  log_notice: "Open notice",
+  notice_action: "Open notice",
+  notice_deadlines_and_hearings: "Open notice",
+  draft_notice_response: "Open notice",
+  save_party: "Open the register",
+  get_approval_chain: "Open",
+  decide_renewal: "Open renewals",
+  find_trademarks: "Open",
+  file_trademark_request: "Open trademark",
+  get_related: "Open",
+};
 
 // Build the open-links for a tool from a result-shaped object. `fields` differs
 // between the live stream (id/ref/contract_id) and the persisted block artifact
@@ -1780,9 +1792,15 @@ function openLinksFrom(
     requestId?: unknown;
     requestRef?: unknown;
     contractId?: unknown;
+    link?: unknown;
   },
 ): OpenLink[] {
   const out: OpenLink[] = [];
+  const label = PAGE_LINK_LABELS[name];
+  const link = fields.link;
+  // Only an in-app path: never an absolute or protocol-relative URL.
+  if (label && typeof link === "string" && link.startsWith("/") && !link.startsWith("//"))
+    out.push({ key: `l${link}`, href: link, label });
   if (REQUEST_RESULT_TOOLS.has(name)) {
     const id = typeof fields.requestId === "string" ? fields.requestId : null;
     const ref = typeof fields.requestRef === "string" ? fields.requestRef : null;
@@ -1807,6 +1825,7 @@ function openLinksOf(item: ChatItem): OpenLink[] {
     requestId: r.id,
     requestRef: r.ref,
     contractId: r.contract_id,
+    link: r.link,
   });
 }
 
@@ -1823,11 +1842,11 @@ function confirmCopy(name: string): { title: string; body: string } {
       title: "Apply tracked changes?",
       body: "I'll propose tracked changes to this contract for you to review and accept or reject.",
     },
-    redline_against_playbook: {
+    playbook_review: {
       title: "Redline against the playbook?",
       body: "I'll compare this contract to the selected playbook and propose tracked changes for your review.",
     },
-    generate_contract_docx: {
+    draft_contract: {
       title: "Draft this contract?",
       body: "I'll draft a new contract document you can review and edit.",
     },
@@ -1835,71 +1854,100 @@ function confirmCopy(name: string): { title: string; body: string } {
       title: "Send for e-signature?",
       body: "I'll send this contract to the recipients for signature.",
     },
-    run_workflow: {
-      title: "Run this prompt?",
-      body: "I'll run the selected prompt on this contract.",
+    contract_versions: {
+      title: "Restore this version?",
+      body: "I'll make the version below current again, saved as a new version. Nothing is deleted.",
     },
-    replicate_contract_version: {
-      title: "Duplicate this contract?",
-      body: "I'll create a copy of this contract version.",
+    review_suggestions: {
+      title: "Decide this suggested change?",
+      body: "I'll accept or reject the suggested change below, as shown.",
     },
     decide_approval: {
       title: "Record this approval decision?",
       body: "I'll approve or reject the pending approval on this request, as shown below.",
     },
-    reassign_request: {
+    assign_request: {
       title: "Reassign this request?",
       body: "I'll change who owns this request.",
     },
-    send_for_negotiation: {
-      title: "Send to the counterparty?",
-      body: "I'll send this contract out for negotiation — this can create a link the counterparty can open.",
+    share_contract: {
+      title: "Share this contract?",
+      body: "I'll create a link the counterparty can open, or notify the internal team below.",
     },
-    add_contract_comment: {
-      title: "Add this comment?",
-      body: "I'll add a comment to the contract. If it's shared, the counterparty will see it.",
+    contract_comments: {
+      title: "Change the contract's comments?",
+      body: "I'll add or resolve the comment below. If it's shared, the counterparty will see it.",
     },
     advance_contract_stage: {
       title: "Move the contract to another stage?",
       body: "I'll move this contract forward in its lifecycle.",
     },
-    start_intake_workflow: {
-      title: "Start a workflow on this request?",
-      body: "I'll start the workflow below on this request; its steps will be assigned to people.",
+    request_workflow: {
+      title: "Change this request's workflow?",
+      body: "I'll start, advance, send back or comment on the request's workflow, as shown below.",
     },
-    advance_intake_workflow: {
-      title: "Advance this request's workflow?",
-      body: "I'll complete the current step or re-check its approval or signature.",
+    update_intake_request: {
+      title: "Update this request?",
+      body: "I'll add the details below to the request and re-check what is still missing.",
     },
-    create_workflow: {
-      title: "Create a new workflow?",
-      body: "I'll add a new governance workflow your team can use.",
+    add_request_comment: {
+      title: "Add this comment to the request?",
+      body: "I'll save the comment below on the request, where the legal team sees it.",
+    },
+    draft_contract_from_request: {
+      title: "Draft the contract for this request?",
+      body: "I'll draft the contract from our template using the request's answers.",
     },
     create_intake_request: {
       title: "Raise this legal request?",
       body: "I'll create a new request for the legal team with the details below.",
     },
-    create_notice: {
-      title: "Log this notice?",
-      body: "I'll add this notice to the notice register.",
+    update_obligation: {
+      title: "Update this obligation?",
+      body: "I'll mark the obligation below as completed (if it repeats, the next one is scheduled) or set its date.",
+    },
+    request_tasks: {
+      title: "Update this request's tasks?",
+      body: "I'll add the task below to the request, or mark it as done.",
     },
     draft_notice_response: {
-      title: "Draft a reply to this notice?",
-      body: "I'll write an AI draft reply and save it on the notice, replacing any earlier draft.",
+      title: "Draft or record a reply to this notice?",
+      body: "I'll write an AI draft reply and save it on the notice, or record the reply that was sent, as shown below.",
     },
-    complete_obligation: {
-      title: "Mark this obligation as done?",
-      body: "I'll mark the obligation below as completed. If it repeats, the next one is scheduled.",
+    log_notice: {
+      title: "Put this notice on the register?",
+      body: "I'll log the notice below on the register, where it is routed to its owner.",
     },
-    complete_task: {
-      title: "Mark this task as done?",
-      body: "I'll mark the task below as done on its request.",
+    notice_action: {
+      title: "Act on this notice?",
+      body: "I'll make the change below to the notice. It is recorded in the notice's history.",
+    },
+    notice_deadlines_and_hearings: {
+      title: "Change this notice's dates?",
+      body: "I'll change the deadline or hearing below on the notice.",
+    },
+    save_party: {
+      title: "Save this party?",
+      body: "I'll add or update the party below on the organization's register.",
+    },
+    get_approval_chain: {
+      title: "Reassign this approval?",
+      body: "I'll hand the pending approval step to the person below.",
+    },
+    decide_renewal: {
+      title: "Record this renewal decision?",
+      body: "I'll record the decision or dates below on the contract's renewal. Terminating also closes the contract.",
+    },
+    file_trademark_request: {
+      title: "File this trademark?",
+      body: "I'll record the mark below and open its clearance case for the legal team.",
     },
     extract_obligations: {
       title: "Re-read this contract's obligations?",
       body: "I'll extract obligations from the contract again. Earlier AI-found obligations that are still open are replaced.",
     },
   };
+
   return (
     m[name] ?? {
       title: `Confirm: ${titleCase(name)}?`,
@@ -2034,8 +2082,9 @@ function PlaybookPicker({
   onRun: (pb: PickerPlaybook, ver: PickerPlaybookVersion) => void;
   onCancel: () => void;
 }) {
-  const [pbId, setPbId] = useState(playbooks[0]?.playbook_id ?? "");
-  const pb = playbooks.find((p) => p.playbook_id === pbId) ?? playbooks[0];
+  // Only the playbook that matches the contract is preselected; never just the first one listed.
+  const [pbId, setPbId] = useState(playbooks.find((p) => p.recommended)?.playbook_id ?? "");
+  const pb = playbooks.find((p) => p.playbook_id === pbId);
   const defaultVer =
     pb?.versions.find((v) => v.is_current)?.playbook_version_id ??
     pb?.versions[0]?.playbook_version_id ??
@@ -2068,9 +2117,10 @@ function PlaybookPicker({
             onChange={(e) => pickPlaybook(e.target.value)}
             className="mt-1 h-9 text-sm"
           >
+            {pbId === "" ? <option value="">Pick a playbook…</option> : null}
             {playbooks.map((p) => (
               <option key={p.playbook_id} value={p.playbook_id}>
-                {p.name} ({p.status})
+                {p.name} ({p.status}){p.recommended ? " · matches this contract" : ""}
               </option>
             ))}
           </Select>
@@ -2141,6 +2191,7 @@ function TimelineStepCard({
       requestId: t.artifact?.request_id,
       requestRef: t.artifact?.request_ref,
       contractId: t.artifact?.contract_id,
+      link: t.artifact?.link,
     })) {
       if (!seen.has(l.key)) {
         seen.add(l.key);

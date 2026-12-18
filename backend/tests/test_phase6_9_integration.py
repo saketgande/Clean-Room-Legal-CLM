@@ -22,10 +22,8 @@ def test_phase6_9_assistant_tools_are_enabled_with_expected_policies():
         "send_for_signature": ("contract:sign", True),
         # Asks first: re-extraction replaces earlier AI-extracted obligations.
         "extract_obligations": ("obligation:update", True),
-        "create_tabular_review": ("assistant:use_ai_tools", False),
-        "read_table_cells": ("assistant:use", False),
-        "external_share": ("contract_file:share", True),
-        "archive_contract": ("contract:archive", True),
+        "tabular_review": ("assistant:use", False),
+        "share_contract": ("contract_file:share", True),
     }
 
     for tool_name, (permission, requires_confirmation) in expected.items():
@@ -33,6 +31,10 @@ def test_phase6_9_assistant_tools_are_enabled_with_expected_policies():
         assert spec.enabled_by_default is True
         assert spec.required_permission == permission
         assert spec.requires_confirmation is requires_confirmation
+    # Creating a table needs the AI-tools permission; reading one does not. Archiving is the page's job now.
+    assert tool_registry.get("tabular_review").extra_permission({"action": "create"}) == "assistant:use_ai_tools"
+    assert tool_registry.get("tabular_review").extra_permission({"action": "read"}) is None
+    assert "archive_contract" not in {s.name for s in tool_registry.all()}
 
 
 def test_tool_runtime_wires_phase6_9_tools_and_supports_async_providers():
@@ -44,13 +46,14 @@ def test_tool_runtime_wires_phase6_9_tools_and_supports_async_providers():
         "_ask_contract_brain",
         "_send_for_signature",
         "_extract_obligations",
-        "_create_tabular_review",
-        "_read_table_cells",
-        "_external_share",
-        "_archive_contract",
+        "_tabular_review",
+        "_share_contract",
     ]:
         assert method_name in execute_source
         assert hasattr(tool_runtime, method_name)
+    merged = inspect.getsource(ToolRuntime._tabular_review) + inspect.getsource(ToolRuntime._share_contract)
+    for method_name in ("_create_tabular_review", "_read_table_cells", "_external_share"):
+        assert method_name in merged
 
 
 def test_later_phase_routes_reuse_contract_and_project_access_checks():

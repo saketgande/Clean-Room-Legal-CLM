@@ -87,3 +87,37 @@ def test_an_nda_request_with_no_contract_yet_still_falls_back_and_says_so(monkey
 @pytest.mark.parametrize("agent", ["nda", "nda-agent", "nda_agent"])
 def test_every_spelling_of_the_nda_agent_is_a_playbook_review(agent):
     assert service._AGENT_KEY_MAP[agent] in service._PLAYBOOK_REVIEW_AGENTS
+
+
+def test_an_uploaded_contract_never_reviewed_gets_its_review_started_once(monkeypatch):
+    """REQ-10410: a document uploaded in Ask Aegis is never auto-reviewed (only drafts, counterparty revisions and
+    accepted edits are), so the step found "never reviewed" and escalated with no redlines. It now starts the
+    review itself and waits; a second tick after that review failed asks a person instead of paying again."""
+    from app.contracts import auto_review
+
+    started = []
+    monkeypatch.setattr(auto_review, "retry_review", lambda db, *, contract, actor, by_workflow: (
+        started.append(by_workflow) or {"status": "queued", "job_id": "job-1"}))
+    contract = SimpleNamespace(id="c-1", metadata_json={})
+    monkeypatch.setattr(service, "_get_contract", lambda db, cid: contract)
+    monkeypatch.setattr(risk, "contract_risk", lambda db, c: {**_risk("unknown", note="Never reviewed."),
+                                                              "playbook_id": "pb-nda", "playbook_run_ids": []})
+    step = {"type": "ai_task", "name": "AI review", "config": {"agent": "nda", "escalate_below_confidence": 0.6}}
+    sr = SimpleNamespace(status="running", note=None, result=None, updated_at=None)
+    run = SimpleNamespace(id="run-1", org_id="org-1", request_id="req-1", contract_id="c-1", flow_name="NDA")
+
+    def tick():
+        return asyncio.run(service._execute_step(FakeDB(), run=run, step=step, sr=sr, actor=SimpleNamespace(id="u-1")))
+
+    assert tick() == "yield" and sr.result == {"review_job_id": "job-1"} and started == [True]
+    assert tick() == "wait" and sr.status == "waiting_human" and started == [True]
+
+
+def test_an_escalated_review_says_what_it_found_not_only_the_confidence_sum(monkeypatch):
+    """REQ-10410: the step read "AI confidence 0.3 < 0.6 — escalated", as if the AI had done nothing, while the
+    review had found 11 issues and drafted the changes. The note now says what it found and who decides."""
+    monkeypatch.setattr(service, "_suggested_changes", lambda db, c: 10)
+    outcome, sr = _run_step(monkeypatch, band="high", counts={"critical": 0, "high": 5, "medium": 6, "low": 0})
+    assert outcome == "wait" and sr.status == "waiting_human" and sr.result["suggested_changes"] == 10
+    assert sr.note.startswith("AI review done: 5 high, 6 medium") and "10 suggested changes" in sr.note
+    assert "passed to" in sr.note and "confidence" not in sr.note

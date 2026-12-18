@@ -88,6 +88,7 @@ export function RequestOverview({ id, onBack, canManage, onOpenRequest }: { id: 
   // the only one looking at a ticket, and your own actions invalidate it.
   const { data: r, isLoading, error: requestError, refetch: refetchRequest } = useQuery({ queryKey: ["intake-request", id], queryFn: () => intakeApi.get(id), refetchOnWindowFocus: true, refetchInterval: (q) => ((q.state.data?.ai_triage as { status?: string } | null)?.status === "pending" || isBeingSetUp(q.state.data, qc.getQueryData(["flow-run", id])) ? 3000 : false) });
   const { data: docs } = useQuery({ queryKey: ["intake-docs", id], queryFn: () => intakeApi.documents(id) });
+  const { data: requestComments } = useQuery({ queryKey: ["intake-comments", id], queryFn: () => intakeApi.comments(id) });
   const { data: assignees } = useQuery({ queryKey: ["intake-assignees"], queryFn: intakeApi.assignees, enabled: canManage });
   const [reassignTo, setReassignTo] = useState("");
   const [reassignOpen, setReassignOpen] = useState(false);
@@ -259,6 +260,16 @@ export function RequestOverview({ id, onBack, canManage, onOpenRequest }: { id: 
   const [comment, setComment] = useState("");
   const returnStep = useMutation({ mutationFn: (p: { to_idx?: number; note?: string }) => workflowsApi.returnStep(flowRun?.id ?? "", p.to_idx, p.note), onSuccess: (run) => { qc.setQueryData(["flow-run", id], run); qc.invalidateQueries({ queryKey: ["intake-activity", id] }); setBackTo(""); setBackNote(""); notify("Sent back for rework", "success"); }, onError: fail });
   const postComment = useMutation({ mutationFn: (text: string) => workflowsApi.comment(flowRun?.id ?? "", text), onSuccess: (run) => { qc.setQueryData(["flow-run", id], run); qc.invalidateQueries({ queryKey: ["intake-activity", id] }); setComment(""); }, onError: fail });
+  // Answers to the triage's missing items are stored on the request; the server re-checks them, clears the
+  // warning and starts the set-up workflow once nothing is missing.
+  const answerMissing = useMutation({
+    // The answers route merges on the server, and lets the requester answer on their own request.
+    mutationFn: (answers: Record<string, string>) => intakeApi.answer(id, { missing_info_answers: answers }),
+    onSuccess: (u) => { qc.setQueryData(["intake-request", id], u); qc.invalidateQueries({ queryKey: ["flow-run", id] }); qc.invalidateQueries({ queryKey: ["intake-activity", id] }); notify("Answers saved", "success"); },
+    onError: fail,
+  });
+  // Before a workflow runs there is no run to comment on: the comment goes on the request itself.
+  const postRequestComment = useMutation({ mutationFn: (text: string) => intakeApi.addComment(id, text), onSuccess: () => { qc.invalidateQueries({ queryKey: ["intake-comments", id] }); qc.invalidateQueries({ queryKey: ["intake-activity", id] }); setComment(""); }, onError: fail });
   const rerunRisk = useMutation({ mutationFn: () => contractsApi.computeRisk(cid ?? ""), onSuccess: (rs) => { qc.setQueryData(["contract-risk", cid], rs); qc.invalidateQueries({ queryKey: ["contract-devs", cid] }); notify("Risk recomputed from the playbook review", "success"); }, onError: fail });
   const busy = reassign.isPending || draft.isPending || ingest.isPending || continueAsTrademark.isPending || startFlow.isPending || completeStep.isPending || checkStep.isPending || returnStep.isPending || retryReview.isPending;
   const steps = r?.workflow ?? [];
@@ -422,6 +433,8 @@ export function RequestOverview({ id, onBack, canManage, onOpenRequest }: { id: 
   const slaLeftH = slaDue ? Math.round((slaDue.getTime() - Date.now()) / 3_600_000) : null;
   const slaLeft = slaLeftH == null ? null : `${Math.abs(slaLeftH) < 48 ? `${Math.abs(slaLeftH)} hours` : `${Math.round(Math.abs(slaLeftH) / 24)} days`} ${slaLeftH < 0 ? "overdue" : "left"}`;
   const fmtD = (d: Date | string | null) => (d ? new Date(d).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" }) : "—");
+  // field_values.needed_by is a YYYY-MM-DD day; read it at local noon so no timezone moves it a day.
+  const neededBy = typeof fv.needed_by === "string" && /^\d{4}-\d{2}-\d{2}$/.test(fv.needed_by) ? new Date(`${fv.needed_by}T12:00:00`) : null;
   const detailRows: { label: string; value: string }[] = [
     { label: "Request title", value: r.subject || r.type_label },
     { label: "Request ID", value: r.ref },
@@ -434,10 +447,15 @@ export function RequestOverview({ id, onBack, canManage, onOpenRequest }: { id: 
     ...(r.description?.trim() ? [{ label: "Description", value: r.description.trim() }] : []),
   ];
   const nextStep = wf.find((w) => w.tone === "cur" || w.tone === "warn");
+  const allComments = [
+    ...(flowRun?.comments ?? []).map((c) => ({ actor: c.actor_name, at: c.at, text: c.text, kind: c.kind, stepLabel: c.idx != null && wf[c.idx] ? wf[c.idx].label : null })),
+    ...(requestComments ?? []).map((c) => ({ actor: c.author ?? "Someone", at: c.created_at, text: c.body, kind: "comment", stepLabel: null })),
+  ].sort((a, b) => a.at.localeCompare(b.at));
   const keyDates: KeyDate[] = [
     { label: "Request created", value: fmtD(filedAt), tone: "done" },
+    ...(neededBy ? [{ label: "Needed by", value: fmtD(neededBy), tone: (neededBy.getTime() < Date.now() ? "late" : "todo") as KeyDate["tone"] }] : []),
     ...(nextStep?.wait?.due ? [{ label: `${nextStep.label} due`, value: String(nextStep.wait.due), tone: (nextStep.wait.overdue ? "late" : "warn") as KeyDate["tone"] }] : []),
-    ...(slaDue ? [{ label: "Response due", value: `${fmtD(slaDue)} · ${slaLeft}`, tone: (slaLeftH! < 0 ? "late" : "todo") as KeyDate["tone"] }] : []),
+    ...(slaDue ? [{ label: "Legal response due", value: `${fmtD(slaDue)} · ${slaLeft}`, tone: (slaLeftH! < 0 ? "late" : "todo") as KeyDate["tone"] }] : []),
   ];
 
   // --- the status line under the stage bar ---
@@ -527,7 +545,7 @@ export function RequestOverview({ id, onBack, canManage, onOpenRequest }: { id: 
         highRisk={!!cid && !!risk && rf.band === "high"} sla={r.sla_status ?? null} onBack={onBack} statusLabel={runComplete ? "Complete" : hasRun ? "In progress" : r.status === "open" ? "Open" : String(r.status)} chips={[cp, typeof fv.agreement_type === "string" ? fv.agreement_type : "", r.type_label.split(" · ")[0], current ? plainStepName(current.name, current.type) : stageLabel].filter((x): x is string => !!x)} icon={(() => { const K = kindOf(r).Icon; return <K />; })()}
         actions={(
           <>
-            {hasRun && canAct ? <button type="button" className="btn act-ind" onClick={jumpToComment}><MessageSquarePlus className="ic" aria-hidden />Add comment</button> : null}
+            {(hasRun && canAct) || (!hasRun && open) ? <button type="button" className="btn act-ind" onClick={jumpToComment}><MessageSquarePlus className="ic" aria-hidden />Add comment</button> : null}
             {canAct ? <button type="button" className="btn act-vio" onClick={() => { const el = document.querySelector<HTMLSelectElement>('.ro select[aria-label="New owner"]'); el?.scrollIntoView({ block: "center" }); el?.focus(); }}><UserCog className="ic" aria-hidden />Reassign</button> : null}
             <button type="button" className="btn act-sky" onClick={() => window.dispatchEvent(new CustomEvent("aegis:ask", { detail: { contractId: r?.contract_id } }))}><Sparkles className="ic" aria-hidden />Ask Aegis</button>
             {cid ? <Link href={`/contracts/${cid}`} className="btn act-emr"><FileIcon className="ic" aria-hidden />Open contract</Link> : null}
@@ -538,6 +556,7 @@ export function RequestOverview({ id, onBack, canManage, onOpenRequest }: { id: 
         risk: cid && risk ? { band: rf.band, unknown: rf.unknown, critical: rf.critCount, findings: rf.findingCount } : null,
         typeLabel: (typeof fv.agreement_type === "string" && fv.agreement_type) || r.type_label, value: value ?? null,
         dueDate: slaDue ? fmtD(slaDue) : null, dueNote: slaLeft, dueLate: slaLeftH != null && slaLeftH < 0,
+        neededBy: neededBy ? fmtD(neededBy) : null,
       })} />
 
       <ProgressStrip line={line} tone={overdueNow ? "warn" : "info"} working={working} />
@@ -550,7 +569,7 @@ export function RequestOverview({ id, onBack, canManage, onOpenRequest }: { id: 
           <button type="button" role="tab" id="rt-risk" aria-selected={tab === "risk"} aria-controls="rp-risk" onClick={() => setTab("risk")}><ShieldAlert className="ic" aria-hidden />Risk & compliance</button>
           <button type="button" role="tab" id="rt-ai" aria-selected={tab === "ai"} aria-controls="rp-ai" onClick={() => setTab("ai")}><Sparkles className="ic" aria-hidden />AI analysis</button>
           <button type="button" role="tab" id="rt-activity" aria-selected={tab === "activity"} aria-controls="rp-activity" onClick={() => setTab("activity")}><Activity className="ic" aria-hidden />Activity</button>
-          <button type="button" role="tab" id="rt-comments" aria-selected={tab === "comments"} aria-controls="rp-comments" onClick={() => setTab("comments")}><MessagesSquare className="ic" aria-hidden />Comments {(flowRun?.comments ?? []).length ? <i>{(flowRun?.comments ?? []).length}</i> : null}</button>
+          <button type="button" role="tab" id="rt-comments" aria-selected={tab === "comments"} aria-controls="rp-comments" onClick={() => setTab("comments")}><MessagesSquare className="ic" aria-hidden />Comments {allComments.length ? <i>{allComments.length}</i> : null}</button>
           <button type="button" role="tab" id="rt-related" aria-selected={tab === "related"} aria-controls="rp-related" onClick={() => setTab("related")}><Link2 className="ic" aria-hidden />Related</button>
         </div>
       </div>
@@ -560,7 +579,7 @@ export function RequestOverview({ id, onBack, canManage, onOpenRequest }: { id: 
         <div className="col">
           <div role="tabpanel" id="rp-overview" aria-labelledby="rt-overview" className="rpane" data-on={tab === "overview" ? "1" : undefined} {...(tab === "overview" ? {} : { inert: true } as object)}>
           {canAct && negotiation ? <div className="negwrap">{negotiation}</div> : null}
-          <OverviewPane rows={detailRows} docs={docs ?? []} activity={activityQ.data?.items ?? []} keyDates={keyDates} onTab={setTab} />
+          <OverviewPane rows={detailRows} docs={docs ?? []} contractHref={r.contract_id ? `/contracts/${r.contract_id}` : null} activity={activityQ.data?.items ?? []} keyDates={keyDates} onTab={setTab} />
                     <WhatWasAsked part="main" sourceTag={ai.source === "form" ? "from the form" : "as the AI understood it"} facts={facts}
             priority={{ value: r.priority, aiSuggests: aiUrgency ?? null, canApply: canAct, applying: applyPriority.isPending, onApply: () => { if (aiUrgency && !applyPriority.isPending) applyPriority.mutate(aiUrgency); } }}
             description={r.description?.trim() || null}
@@ -573,6 +592,7 @@ export function RequestOverview({ id, onBack, canManage, onOpenRequest }: { id: 
                 onSaved={(u) => { done(fv.request_form === "sow" ? "Deliverables saved" : "Answers saved")(u); qc.invalidateQueries({ queryKey: ["intake-request", id] }); }} />
             )}
             missingInfo={missingInfo}
+            onAnswer={canAct || (open && !!user?.id && r.requester_user_id === user.id) ? (a) => answerMissing.mutate(a) : null} answering={answerMissing.isPending}
             degraded={triageDegraded.degraded ? { reason: triageDegraded.degraded_reason ?? null } : null}
             read={read ?? null}
             confidence={ai.confidence != null && ai.source !== "form" ? { value: Number(ai.confidence), complexity: ai.complexity ?? null } : null} />
@@ -592,7 +612,7 @@ export function RequestOverview({ id, onBack, canManage, onOpenRequest }: { id: 
           </div>
           <div role="tabpanel" id="rp-documents" aria-labelledby="rt-documents" className="rpane" data-on={tab === "documents" ? "1" : undefined} {...(tab === "documents" ? {} : { inert: true } as object)}>
           <DocumentsCard docs={docs ?? []} contractHref={r.contract_id ? `/contracts/${r.contract_id}` : null}
-            contractActions={canAct && !r.contract_id && docType ? { docType, hasAttachment, busy, onIngest: () => ingest.mutate(), onDraft: () => draft.mutate() } : null}
+            contractActions={canAct && !r.contract_id && docType ? { docType, hasAttachment, busy, onIngest: () => ingest.mutate(), onDraft: paperChoice === "Their paper" ? null : () => draft.mutate() } : null}
             trademark={canAct && isTrademarkRequest(r) ? { busy, onContinue: () => continueAsTrademark.mutate() } : null} />
           </div>
           <div role="tabpanel" id="rp-risk" aria-labelledby="rt-risk" className="rpane" data-on={tab === "risk" ? "1" : undefined} {...(tab === "risk" ? {} : { inert: true } as object)}>
@@ -621,8 +641,9 @@ export function RequestOverview({ id, onBack, canManage, onOpenRequest }: { id: 
           </div>
           <div role="tabpanel" id="rp-comments" aria-labelledby="rt-comments" className="rpane" data-on={tab === "comments" ? "1" : undefined} {...(tab === "comments" ? {} : { inert: true } as object)}>
           <CommentsCard me={user?.full_name ?? null}
-            comments={(flowRun?.comments ?? []).map((c) => ({ actor: c.actor_name, at: c.at, text: c.text, kind: c.kind, stepLabel: c.idx != null && wf[c.idx] ? wf[c.idx].label : null }))}
-            composer={hasRun && canAct ? { value: comment, onChange: setComment, onPost: () => postComment.mutate(comment.trim()), posting: postComment.isPending, inputRef: commentRef } : null} />
+            comments={allComments}
+            composer={hasRun && canAct ? { value: comment, onChange: setComment, onPost: () => postComment.mutate(comment.trim()), posting: postComment.isPending, inputRef: commentRef }
+              : !hasRun && open ? { value: comment, onChange: setComment, onPost: () => postRequestComment.mutate(comment.trim()), posting: postRequestComment.isPending, inputRef: commentRef } : null} />
           </div>
           <div role="tabpanel" id="rp-related" aria-labelledby="rt-related" className="rpane" data-on={tab === "related" ? "1" : undefined} {...(tab === "related" ? {} : { inert: true } as object)}>
           <CounterpartyCard status={counterpartyStatus} data={counterpartyQ.data} parties={(r.parties ?? []) as { name: string }[]} onRetry={() => void counterpartyQ.refetch()} onOpenRequest={openRequest} />

@@ -169,6 +169,6 @@ def test_list_notices_unknown_status_is_a_plain_answer():
 def test_notice_tools_use_the_notice_permission_and_create_is_gone():
     from app.ai.tool_registry import tool_registry
 
-    for name in ("list_notices", "read_notice", "draft_notice_response"):
+    for name in ("find_notices", "read_notice", "draft_notice_response"):
         assert tool_registry.get(name).required_permission == "notice:assigned"
     assert "create_notice" not in {s.name for s in tool_registry.all()}

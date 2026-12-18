@@ -22,10 +22,10 @@ from app.contract_files.models import ContractEdit
 from app.contracts.risk import contract_risk
 from app.core.audit import ResourceTimelineEvent  # noqa: F401  (registers the timeline mapper)
 from app.playbooks.models import PlaybookDecision, PlaybookDeviation
-from tests import test_nda_fast_lane
+from tests import test_contract_risk_band
 from tests.test_current_findings import TEXT_1, TEXT_2, World
 
-db = test_nda_fast_lane.db  # the same rolled-back-transaction fixture
+db = test_contract_risk_band.db  # the same rolled-back-transaction fixture
 
 LIABILITY = "Liability of each party is unlimited"
 LAW = "laws of Mars"

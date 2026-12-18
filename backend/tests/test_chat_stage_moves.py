@@ -307,7 +307,7 @@ def runtime(monkeypatch):
     monkeypatch.setattr(tr, "is_tool_enabled", lambda db, **kw: True)
     seen: dict = {"keys": [], "policy": None}
 
-    def fake_replayed(db, *, spec, org_id, session_id, idempotency_key):
+    def fake_replayed(db, *, spec, mode, org_id, session_id, idempotency_key):
         seen["keys"].append(idempotency_key)
 
     def fake_create_confirmation(db, **kw):
@@ -460,8 +460,9 @@ def test_open_suggestions_can_be_listed_with_where_each_came_from(monkeypatch):
 def test_the_stage_tool_still_asks_first_and_the_list_tool_never_does():
     stage = tool_registry.get("advance_contract_stage")
     assert stage.requires_confirmation and stage.category != AssistantToolCategory.READ_ONLY
-    listing = tool_registry.get("list_contract_suggestions")
-    assert listing.category == AssistantToolCategory.READ_ONLY and not listing.requires_confirmation
+    listing = tool_registry.get("review_suggestions")
+    assert listing.mode({"action": "list"}) == "read"
+    assert listing.mode({"action": "accept"}) == listing.mode({"action": "reject"}) == "confirm"
 
 
 def test_the_model_can_name_the_contract_by_handle_and_give_a_reason():

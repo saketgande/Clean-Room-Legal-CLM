@@ -162,8 +162,8 @@ def select_mock_tool(
     """
     text = user_text.lower()
     # --- Spec A portfolio tools (deterministic demo behavior in mock mode) ---
-    if ("attention" in text or "this week" in text or "need" in text) and "my_attention_items" in tool_names:
-        return "my_attention_items", {"window_days": 7}
+    if ("attention" in text or "this week" in text or "need" in text) and "my_work" in tool_names:
+        return "my_work", {"window_days": 7}
     if "obligation" in text and "list_obligations" in tool_names and ("due" in text or "next" in text or "day" in text):
         import re as _re
         _m = _re.search(r"(\d+)\s*day", text)
@@ -175,37 +175,30 @@ def select_mock_tool(
         "msa" in text or "nda" in text or "agreement" in text or '"' in text
     ):
         return "find_contracts", {"query": _mock_query(text)}
-    if "find" in text and "find_in_contract" in tool_names:
-        return "find_in_contract", {
+    if "find" in text and "read_contract" in tool_names:
+        return "read_contract", {
             "contract_handle": "contract-0",
-            "query": _mock_query(text),
+            "search": _mock_query(text),
         }
-    if "playbook" in text and "redline" in text and "redline_against_playbook" in tool_names:
-        return "redline_against_playbook", {
+    if "playbook" in text and "playbook_review" in tool_names:
+        return "playbook_review", {
             "contract_handle": "contract-0",
             "playbook_id": "mock-playbook-id",
-        }
-    if "playbook" in text and "run_playbook_review" in tool_names:
-        return "run_playbook_review", {
-            "contract_handle": "contract-0",
-            "playbook_id": "mock-playbook-id",
+            "redline": "redline" in text,
         }
     if ("edit" in text or "redline" in text) and "edit_contract" in tool_names:
         return "edit_contract", {
             "contract_handle": "contract-0",
             "instructions": "Apply the requested contract edit.",
         }
-    if ("generate" in text or "draft" in text) and "generate_contract_docx" in tool_names:
-        return "generate_contract_docx", {
+    if ("generate" in text or "draft" in text) and "draft_contract" in tool_names:
+        return "draft_contract", {
+            "mode": "free",
             "title": "Generated Contract",
             "instructions": "Generate a contract draft from the user request.",
         }
-    if "replicate" in text and "replicate_contract_version" in tool_names:
-        return "replicate_contract_version", {"contract_handle": "contract-0"}
-    if "status" in text and "get_contract_status" in tool_names:
-        return "get_contract_status", {"contract_handle": "contract-0"}
-    if ("workflow" in text or "workflows" in text) and "list_workflows" in tool_names:
-        return "list_workflows", {}
+    if "status" in text and "get_contract_overview" in tool_names:
+        return "get_contract_overview", {"contract_handle": "contract-0"}
     if (
         ("contract" in text or "summar" in text or "read" in text)
         and "read_contract" in tool_names

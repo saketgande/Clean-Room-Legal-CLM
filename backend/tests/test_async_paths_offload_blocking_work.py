@@ -12,8 +12,8 @@ from app.notices import routes as notices_routes
 
 def test_ai_calling_sync_tools_run_in_a_thread():
     source = inspect.getsource(ToolRuntime._execute_validated)
-    for handler in ("_create_intake_request", "_draft_notice_response"):
-        assert f"run_in_threadpool(self.{handler}" in source
+    assert "run_in_threadpool(self._create_intake_request" in source
+    assert "run_in_threadpool(ops.notice_response" in source
 
 
 def test_async_routes_offload_their_sync_services():

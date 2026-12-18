@@ -49,12 +49,12 @@ def is_tool_enabled(db: Session, *, org_id: str, spec: ToolSpec) -> bool:
     """Return whether `spec` is enabled for `org_id`, honoring the DB-backed feature-flag override; falls back to the static default when no AdminSetting row exists."""
     if spec.feature_flag is None:
         return spec.enabled_by_default
-    setting = db.scalar(
-        select(AdminSetting).where(
-            AdminSetting.org_id == org_id,
-            AdminSetting.key == spec.feature_flag,
-        )
-    )
+    return is_flag_enabled(db, org_id=org_id, key=spec.feature_flag, default=spec.enabled_by_default)
+
+
+def is_flag_enabled(db: Session, *, org_id: str, key: str, default: bool) -> bool:
+    """One feature flag's DB override, else `default` (a merged tool gates one action on a flag)."""
+    setting = db.scalar(select(AdminSetting).where(AdminSetting.org_id == org_id, AdminSetting.key == key))
     if setting is None:
-        return spec.enabled_by_default
-    return flag_value_is_enabled(setting.value, default=spec.enabled_by_default)
+        return default
+    return flag_value_is_enabled(setting.value, default=default)

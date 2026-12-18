@@ -561,32 +561,28 @@ async def test_workflow_approval_step_with_zero_rungs_still_advances(db: Session
     assert instance_count is None
 
 
-async def test_fast_lane_nda_still_skips_approval_and_creates_no_chain(db: Session):
-    """The dispatch sits AFTER the fast-lane branch — an NDA that qualifies
-    still fast-lanes to Signature even with an active chain definition.
-    "Qualifies" means a low band from Claude's review of its current text
-    (see test_nda_fast_lane.py); NDAs carry no value."""
-    from tests.test_nda_fast_lane import make_fast_lane_ready
+async def test_a_clean_low_risk_nda_still_goes_to_its_approver(db: Session):
+    """Guards against the NDA fast lane coming back (removed 2026-12-14): it skipped a
+    workflow's Approval step for any NDA with no value and a clean review, moved it to
+    Signature and showed the step Done though no one approved it. A submission must
+    always create the approval for the approver it names, however low the risk."""
+    from tests.test_contract_risk_band import make_reviewed
 
-    s = Scenario(db, name="FastLaneParity")
+    s = Scenario(db, name="NoFastLane")
     _build_definition(db, admin=s.admin, module="contract", base_role=s.reviewer_role)
     contract = _make_contract(
         db, org_id=s.org.id, owner=s.admin, value_amount=None, contract_type="nda", risk_band="low",
     )
-    make_fast_lane_ready(db, contract)
+    make_reviewed(db, contract)
 
     result = await submit_contract_for_approval(
         db, user=s.admin, contract=contract, contract_version_id=None,
-        approver_user_id=None, approver_role=None,
+        approver_user_id=s.reviewer_user.id, approver_role=None,
     )
 
-    assert result == []
+    assert [r.approver_user_id for r in result] == [s.reviewer_user.id]
     db.refresh(contract)
-    assert contract.lifecycle_stage == ContractLifecycleStage.SIGNATURE
-    instance_count = db.scalar(
-        select(ApprovalChainInstance.id).where(ApprovalChainInstance.module_record_id == contract.id)
-    )
-    assert instance_count is None
+    assert contract.lifecycle_stage == ContractLifecycleStage.APPROVAL
 
 
 # --------------------------------------------------------------------------

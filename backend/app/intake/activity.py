@@ -145,6 +145,8 @@ EVENTS: dict[str, _Spec] = {
     "intake.promoted": _s(None, "person"),
     "intake.deliverables_changed": _s(None, "person"),
     "intake.answers_changed": _s(None, "person"),
+    "intake.retriaged": _s(None, "ai", "ai"),
+    "intake.comment_added": _s("Comment added", "person"),
     "flow.started": _s(None, "person"),
     "flow.step_completed": _s(None, "person", "done"),
     "flow.completed": _s(None, "aegis", "done"),
@@ -209,6 +211,7 @@ EVENTS: dict[str, _Spec] = {
     # Found by the source scan, not in the plan's table: these are written as notification or
     # audit event types, never as timeline rows today, but a literal exists, so each gets a row
     # (hidden system events) rather than letting the scan test pass by exclusion.
+    # Written only before 2026-12-14, when the NDA fast lane was removed; kept so old activity reads.
     "approval.fast_laned": _s("Fast-laned past approval", "aegis", "stage", True),
     "contract.auto_closed": _s("Closed automatically", "aegis", "stage", True),
     "contract.comment.mention": _s("Mentioned in a comment", "person", system=True),

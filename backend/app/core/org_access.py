@@ -174,6 +174,25 @@ def active_grants_for_user(
     )
 
 
+def acting_grants(db: Session, *, user: User, at: datetime | None = None) -> list[UserRoleGrant]:
+    """The grants a person acts under right now: only their active role's.
+
+    Roles held are a union, but the top-bar "Switch role" means "use the app as
+    this role", so every check of what the person may do or see goes through
+    here. Without it an admin who switched to member still saw every screen
+    and passed every check. With no active role set, all live grants count.
+    An active role whose grant expired leaves nothing (never the union): the
+    person can still switch role, which needs only a login.
+
+    Questions about what someone HOLDS (approval routing, delegations, role
+    admin) keep using ``active_grants_for_user``.
+    """
+    grants = active_grants_for_user(db, user_id=user.id, org_id=user.org_id, at=at)
+    if not user.active_role_id:
+        return grants
+    return [g for g in grants if g.role_id == user.active_role_id]
+
+
 def resolve_access(
     db: Session,
     *,
@@ -213,7 +232,12 @@ def resolve_access(
     chain = ancestor_unit_ids(db, org_id=user.org_id, org_unit_id=org_unit_id, include_self=True)
     ancestor_only = set(chain[1:])  # strictly above org_unit_id — FR-8 upward-only
 
-    grants = active_grants_for_user(db, user_id=user.id, org_id=user.org_id, at=now)
+    # The person asking acts under their active role; a delegator's authority
+    # (allow_delegated=False, the recursion below) is what they hold.
+    if allow_delegated:
+        grants = acting_grants(db, user=user, at=now)
+    else:
+        grants = active_grants_for_user(db, user_id=user.id, org_id=user.org_id, at=now)
     if restrict_role_ids is not None:
         restrict_set = set(restrict_role_ids)
         grants = [g for g in grants if g.role_id in restrict_set]
@@ -311,7 +335,8 @@ def assert_access(
 
 def effective_permission_values(db: Session, *, user: User, at: datetime | None = None) -> set[str]:
     """The union of permission strings from the user's currently-active
-    (non-expired, non-deleted) grants' roles, ignoring org-unit scoping.
+    (non-expired, non-deleted) grants' roles, ignoring org-unit scoping --
+    only the active role's grants when one is chosen (``acting_grants``).
 
     Used by ``core.deps.require_permission`` (T009) as the "is the permission
     string valid at all, anywhere" check, so an expired/revoked grant confers
@@ -321,7 +346,7 @@ def effective_permission_values(db: Session, *, user: User, at: datetime | None 
     — it independently queries active grants and their roles' permissions.
     """
     now = at or utcnow()
-    grants = active_grants_for_user(db, user_id=user.id, org_id=user.org_id, at=now)
+    grants = acting_grants(db, user=user, at=now)
     values: set[str] = set()
     for grant in grants:
         role = grant.role

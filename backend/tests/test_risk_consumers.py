@@ -2,8 +2,8 @@
 computed now, and treats "unknown" as "a person has to look" -- never as low.
 
 Before this, authority ranked an unknown band with "low", the workflow AI-review
-step trusted a cached score from older text, the fast lane kept its own copy of
-the rule, a version built from accepted edits sat at unknown forever, and the
+step trusted a cached score from older text, the NDA fast lane (since removed) kept its
+own copy of the rule, a version built from accepted edits sat at unknown forever, and the
 plain summary called unreviewed text "standard, safe paper".
 """
 
@@ -12,10 +12,7 @@ from __future__ import annotations
 import asyncio
 from types import SimpleNamespace
 
-import pytest
-
 import app.models  # noqa: F401  (register every mapper)
-from app.approvals import service as approvals_service
 from app.auth.models import User
 from app.authority.models import AuthorityGrant
 from app.authority.service import _current_risk_band, _grant_covers, evaluate_authority
@@ -23,14 +20,13 @@ from app.contract_files import routes as file_routes
 from app.contract_files.models import ContractFile, ContractTextSnapshot, ContractVersion
 from app.contracts import risk as risk_module
 from app.contracts import routes as contract_routes
-from app.core.config import settings
 from app.intake.approval_bridge import IntakeApprovalSubject
 from app.workflows import service as workflow_service
-from tests import test_nda_fast_lane
-from tests.test_nda_fast_lane import _nda, add_review, add_version
+from tests import test_contract_risk_band
+from tests.test_contract_risk_band import _nda, add_review, add_version
 from tests.test_redline_accepted_subset import BASE, _edit
 
-db = test_nda_fast_lane.db  # the same rolled-back-transaction fixture
+db = test_contract_risk_band.db  # the same rolled-back-transaction fixture
 
 
 def _risk(band: str, *, note: str | None = None, drivers: list | None = None) -> dict:
@@ -134,23 +130,11 @@ def test_a_low_band_clears_the_ai_review_step(monkeypatch):
     assert outcome == "advance" and sr.result["confidence"] == 0.95
 
 
-# --- NDA fast lane ----------------------------------------------------------
-
-@pytest.mark.parametrize(("band", "expected"), [("low", True), ("medium", False), ("unknown", False)])
-def test_the_fast_lane_follows_the_computed_band_not_the_cache(monkeypatch, band, expected):
-    """The fast lane kept its own run / open-high queries next to the cached band, so
-    the two could disagree; now the band alone decides, and a cached 'low' is ignored."""
-    monkeypatch.setattr(settings, "nda_fast_lane_enabled", True)
-    monkeypatch.setattr(risk_module, "contract_risk", lambda _db, _c: _risk(band))
-    contract = SimpleNamespace(contract_type="nda", value_amount=None, currency=None, risk_band="low")
-    assert bool(approvals_service._fast_lane_reason(None, contract=contract)) is expected
-
-
 # --- accept-edits re-review ---------------------------------------------------
 
-def test_a_version_built_from_accepted_edits_queues_a_re_review(monkeypatch):
-    """Accepted wording is new text, so the band goes unknown; without the flag the
-    contract sat at unknown until someone clicked "Re-run review"."""
+def test_a_version_built_from_accepted_edits_queues_no_re_review(monkeypatch):
+    """Accepting the review's own suggestions started a paid re-review every time; the review
+    still covers the accepted text (same_text_version_ids), so none is queued."""
     base = ContractVersion(id="v1", contract_file_id="f1", text_snapshot_id="s1")
     rows = {
         ContractVersion: base,
@@ -179,8 +163,7 @@ def test_a_version_built_from_accepted_edits_queues_a_re_review(monkeypatch):
     )
 
     assert new_version is not None
-    # Set BEFORE the jobs are queued: _maybe_auto_review reads it after clause extraction.
-    assert seen == [{"x": 1, "auto_review_pending": True, "auto_review_reason": "accepted_edits"}]
+    assert seen == [{"x": 1}]
 
 
 # --- what people read ---------------------------------------------------------

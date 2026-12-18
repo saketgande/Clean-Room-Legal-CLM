@@ -17,10 +17,10 @@ import app.models  # noqa: F401  (register every mapper)
 from app.contract_files.models import ContractEdit
 from app.playbooks.models import PlaybookDeviation
 from app.playbooks.service import is_already_the_wording
-from tests import test_nda_fast_lane
+from tests import test_contract_risk_band
 from tests.test_current_findings import World
 
-db = test_nda_fast_lane.db  # the same rolled-back-transaction fixture
+db = test_contract_risk_band.db  # the same rolled-back-transaction fixture
 
 SAMPLE = "This agreement lasts two (2) years from the date of signature."
 OTHER = "2. Liability. Each party is liable for direct damages only."

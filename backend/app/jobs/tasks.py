@@ -245,6 +245,8 @@ async def _run_ai_job(job_id: str) -> dict:
                 job=job,
                 skill_name="contract_metadata_extraction",
                 input_payload={
+                    # Which side is ours: without it a mutual NDA's "counterparty" is a coin flip.
+                    "our_legal_entities": _our_entity_names(db, job.org_id),
                     "contract_id": job.resource_id,
                     "contract_version_id": job.metadata_json.get("contract_version_id"),
                     "text_snapshot_id": job.metadata_json.get("text_snapshot_id"),
@@ -456,6 +458,13 @@ def _sync_job_from_skill_runs(db, *, job_id: str) -> None:
         meta.setdefault("failure", failure_payload(Outcome.INTERNAL, skill_run.error_message))
         job.metadata_json = meta
     db.commit()
+
+
+def _our_entity_names(db, org_id: str) -> list[str]:
+    from app.parties.models import LegalEntity
+
+    rows = db.scalars(select(LegalEntity).where(LegalEntity.org_id == org_id, LegalEntity.active.is_(True)))
+    return [n for e in rows for n in [e.name, *(e.aliases or [])] if isinstance(n, str)]
 
 
 def _mark_job_succeeded(job: JobRun) -> None:

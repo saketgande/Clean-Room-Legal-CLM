@@ -6,6 +6,7 @@ Owner agents: backend-dev, db-engineer
 
 ## Models
 
+- `IntakeComment` (table `intake_comment`, org_scoped=True, soft_delete=False) -- FKs: request_id->intake_request.id
 - `IntakeDocument` (table `intake_document`, org_scoped=True, soft_delete=False) -- FKs: request_id->intake_request.id
 - `IntakeDraft` (table `intake_draft`, org_scoped=True, soft_delete=False) -- FKs: user_id->user.id
 - `IntakeHandoff` (table `intake_handoff`, org_scoped=True, soft_delete=False) -- FKs: request_id->intake_request.id
@@ -30,6 +31,7 @@ Owner agents: backend-dev, db-engineer
 - `GET /intake/requests/{request_id}/activity` -- permission: `*(none -- verify manual auth)*` -- request: ? -- response: RequestActivityResponse
 - `GET /intake/requests/{request_id}/approval-chain` -- permission: `*(none -- verify manual auth)*` -- request: ? -- response: ?
 - `GET /intake/requests/{request_id}/approval-summary` -- permission: `*(none -- verify manual auth)*` -- request: str | None -- response: ?
+- `GET /intake/requests/{request_id}/comments` -- permission: `*(none -- verify manual auth)*` -- request: ? -- response: list[RequestCommentResponse]
 - `GET /intake/requests/{request_id}/counterparty` -- permission: `*(none -- verify manual auth)*` -- request: ? -- response: RequestCounterpartyResponse
 - `GET /intake/requests/{request_id}/documents` -- permission: `*(none -- verify manual auth)*` -- request: Response -- response: ?
 - `GET /intake/requests/{request_id}/handoffs` -- permission: `*(none -- verify manual auth)*` -- request: ? -- response: list[HandoffResponse]
@@ -47,7 +49,9 @@ Owner agents: backend-dev, db-engineer
 - `POST /intake/gmail-sync` -- permission: `*(none -- verify manual auth)*` -- request: ? -- response: ?
 - `POST /intake/mailbox/poll` -- permission: `*(none -- verify manual auth)*` -- request: ? -- response: ?
 - `POST /intake/requests` -- permission: `*(none -- verify manual auth)*` -- request: RequestCreate -- response: RequestCreateResponse
+- `POST /intake/requests/{request_id}/answers` -- permission: `*(none -- verify manual auth)*` -- request: RequestAnswers -- response: RequestResponse
 - `POST /intake/requests/{request_id}/assign-to-me` -- permission: `*(none -- verify manual auth)*` -- request: ? -- response: RequestResponse
+- `POST /intake/requests/{request_id}/comments` -- permission: `*(none -- verify manual auth)*` -- request: RequestCommentCreate -- response: RequestCommentResponse
 - `POST /intake/requests/{request_id}/documents` -- permission: `*(none -- verify manual auth)*` -- request: Response -- response: ?
 - `POST /intake/requests/{request_id}/draft-contract` -- permission: `*(none -- verify manual auth)*` -- request: ? -- response: DraftContractResponse
 - `POST /intake/requests/{request_id}/handoff` -- permission: `*(none -- verify manual auth)*` -- request: HandoffCreate -- response: RequestResponse
@@ -67,7 +71,7 @@ Owner agents: backend-dev, db-engineer
 
 ## Schemas
 
-AcceptedChange, ActivityItem, AssigneeResponse, AttachmentIn, CounterpartyContractItem, CounterpartyRequestItem, CounterpartySummary, DraftContractResponse, DraftResponse, DraftSave, ExtraInstruction, HandoffCreate, HandoffResponse, PartiesUpdate, PartyIn, PromoteRequest, RequestActivityResponse, RequestCounterpartyResponse, RequestCreate, RequestCreateResponse, RequestResponse, RequestSummaryFiling, RequestSummaryResponse, RequestUpdate, SummaryDiffers, TaskCreateReq, TaskResponse, TaskUpdateReq, TeamCreate, TeamMemberResponse, TeamMemberSpec, TeamResponse, TeamUpdate, TriageActionRequest, WorkflowStep
+AcceptedChange, ActivityItem, AssigneeResponse, AttachmentIn, CounterpartyContractItem, CounterpartyRequestItem, CounterpartySummary, DraftContractResponse, DraftResponse, DraftSave, ExtraInstruction, HandoffCreate, HandoffResponse, PartiesUpdate, PartyIn, PromoteRequest, RequestActivityResponse, RequestAnswers, RequestCommentCreate, RequestCommentResponse, RequestCounterpartyResponse, RequestCreate, RequestCreateResponse, RequestResponse, RequestSummaryFiling, RequestSummaryResponse, RequestUpdate, SummaryDiffers, TaskCreateReq, TaskResponse, TaskUpdateReq, TeamCreate, TeamMemberResponse, TeamMemberSpec, TeamResponse, TeamUpdate, TriageActionRequest, WorkflowStep
 
 ## Migrations touching this domain (heuristic: table/domain name in filename)
 
@@ -82,16 +86,20 @@ AcceptedChange, ActivityItem, AssigneeResponse, AttachmentIn, CounterpartyContra
 - `0053_drop_intake_kb_and_routing` (backend/alembic/versions/0053_drop_intake_kb_and_routing.py)
 - `0055_drop_intake_gates` (backend/alembic/versions/0055_drop_intake_gates.py)
 - `0074_intake_agent_filing` (backend/alembic/versions/0074_intake_agent_filing.py)
+- `0093_intake_comment` (backend/alembic/versions/0093_intake_comment.py)
 
 ## Frontend counterpart
 
 Api group: `intakeApi` (confidence: exact)
 - `intakeApi.activity()` -> `GET /intake/requests/${id}/activity`
+- `intakeApi.addComment()` -> `POST /intake/requests/${id}/comments`
+- `intakeApi.answer()` -> `POST /intake/requests/${id}/answers`
 - `intakeApi.approvalChain()` -> `GET /intake/requests/${id}/approval-chain`
 - `intakeApi.approvalPreview()` -> `POST /intake/approval-preview`
 - `intakeApi.approvalSummary()` -> `GET /intake/requests/${id}/approval-summary`
 - `intakeApi.assignToMe()` -> `POST /intake/requests/${id}/assign-to-me`
 - `intakeApi.assignees()` -> `GET /intake/assignees`
+- `intakeApi.comments()` -> `GET /intake/requests/${id}/comments`
 - `intakeApi.counterparty()` -> `GET /intake/requests/${id}/counterparty`
 - `intakeApi.create()` -> `POST /intake/requests`
 - `intakeApi.createDraft()` -> `POST /intake/drafts`

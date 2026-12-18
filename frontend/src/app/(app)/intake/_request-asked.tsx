@@ -1,6 +1,6 @@
 // "What was asked" — the requester's words, the form facts, the answers editor, the notices and the AI read.
 // The description is shown as written; the old "— {source} by {requester}" line is system text and is gone.
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { AlertTriangle, Building2, CalendarRange, ClipboardList, FileText, Flag, GitCompare, Handshake, Quote, Tag, Wallet, type LucideIcon } from "lucide-react";
 import { AiMark } from "@/components/lifecycle-view";
 
@@ -37,6 +37,10 @@ export const ASKED_CSS = `
 .ro .ni-items{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
 .ro .ni-chip{font:600 11px var(--sans);padding:2px 8px;border-radius:999px;background:var(--bg);border:1px solid color-mix(in srgb,var(--warn) 40%,var(--border));color:var(--ink-1);overflow-wrap:anywhere}
 .ro .ni-hint{font:11px var(--sans);color:var(--ink-3);margin-top:5px;overflow-wrap:anywhere}
+.ro .ni-form{display:grid;gap:8px;margin-top:8px}
+.ro .ni-form label{display:grid;gap:3px;font:600 11.5px var(--sans);color:var(--ink-2)}
+.ro .ni-form input{padding:6px 9px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font:13px var(--sans)}
+.ro .ni-acts{display:flex;gap:8px;margin-top:2px}
 .ro .confline{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px;font-size:12px;color:var(--ink-2)}
 .ro .track{flex:none;height:5px;width:90px;border-radius:3px;background:var(--surface-2);overflow:hidden} .ro .track .fill{height:100%}
 .ro .readlist{margin-top:10px}
@@ -59,6 +63,25 @@ const READ_LISTS = [
   ["Likely negotiated", "negotiation_points", Handshake, "var(--c-sky)"],
 ] as const;
 
+/** One box per missing item. Before this the panel was read-only chips: nobody could say what the answer was. */
+export function AnswerMissing({ items, onSave, saving }: { items: string[]; onSave: (answers: Record<string, string>) => void; saving: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [vals, setVals] = useState<Record<string, string>>({});
+  const given = Object.fromEntries(Object.entries(vals).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v));
+  if (!open) return <div className="ni-acts"><button type="button" className="btn" onClick={() => setOpen(true)}>Answer these</button></div>;
+  return (
+    <form className="ni-form" onSubmit={(e) => { e.preventDefault(); if (Object.keys(given).length) onSave(given); }}>
+      {items.map((m) => (
+        <label key={m}>{m}<input value={vals[m] ?? ""} aria-label={`Answer: ${m}`} onChange={(e) => setVals((v) => ({ ...v, [m]: e.target.value }))} /></label>
+      ))}
+      <div className="ni-acts">
+        <button type="submit" className="btn pri" disabled={saving || !Object.keys(given).length}>{saving ? "Saving…" : "Save answers"}</button>
+        <button type="button" className="btn" onClick={() => setOpen(false)}>Cancel</button>
+      </div>
+    </form>
+  );
+}
+
 export function WhatWasAsked(p: {
   /** "all" is the whole card; "main" is only what needs a person (answers, missing info, triage warning) without the card chrome; "ai" is the AI read and its confidence. */
   part?: "all" | "main" | "ai";
@@ -72,6 +95,9 @@ export function WhatWasAsked(p: {
   degraded: { reason: string | null } | null;
   read: { summary?: string; mismatches?: string[]; bespoke_asks?: string[]; negotiation_points?: string[] } | null;
   confidence: { value: number; complexity: string | null } | null;
+  /** Saves answers to the missing items ({item: answer}); the server re-checks and clears what is answered. */
+  onAnswer?: ((answers: Record<string, string>) => void) | null;
+  answering?: boolean;
 }) {
   const { priority: pr, read } = p;
   const desc = p.description?.trim();
@@ -90,6 +116,7 @@ export function WhatWasAsked(p: {
               <b>Needs info before drafting</b>
               <div className="ni-items">{p.missingInfo.map((m, i) => <span key={i} className="ni-chip">{m}</span>)}</div>
               <div className="ni-hint">Auto-drafting is held until these are provided — add them to the request or proceed manually.</div>
+              {p.onAnswer ? <AnswerMissing items={p.missingInfo} onSave={p.onAnswer} saving={!!p.answering} /> : null}
             </div>
           </div>
         ) : null}

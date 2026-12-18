@@ -144,6 +144,27 @@ class RequestUpdate(BaseModel):
     )
 
 
+class RequestAnswers(BaseModel):
+    """Answers only (POST /intake/requests/{id}/answers): what the requester may change on their own request."""
+    field_values: dict | None = None
+    missing_info_answers: dict[str, str] | None = None
+    description: str | None = None
+
+
+class RequestCommentCreate(BaseModel):
+    body: str = Field(min_length=1, max_length=5000)
+
+
+class RequestCommentResponse(BaseModel):
+    id: str
+    request_id: str
+    body: str
+    visibility: str
+    author_user_id: str | None = None
+    author: str | None = None
+    created_at: datetime
+
+
 class WorkflowStep(BaseModel):
     label: str
     stage: str
@@ -324,6 +345,7 @@ class RequestResponse(BaseModel):
     handoff_user_id: str | None = None
     contract_id: str | None = None
     contract_title: str | None = None
+    contract_stage: str | None = None  # Contract.lifecycle_stage, same visibility as the title
     workflow: list[WorkflowStep] = Field(default_factory=list)
     created_at: str | None = None
     draftable_doc_type: str | None = None  # nda|msa|dpa|vendor|… — what "Approve & draft" makes

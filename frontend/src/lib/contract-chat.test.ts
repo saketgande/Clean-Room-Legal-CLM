@@ -35,13 +35,13 @@ describe("applyEvent", () => {
   it("starts a new piece of text after a tool step", () => {
     const s = run([
       ["message_delta", { text: "Let me check. " }],
-      ["tool_started", { tool_name: "get_contract_status", tool_use_id: "t1" }],
+      ["tool_started", { tool_name: "get_contract_overview", tool_use_id: "t1" }],
       ["tool_finished", { tool_use_id: "t1" }],
       ["message_delta", { text: "It is in Review." }],
     ]);
     expect(s.items.map((i) => [i.role, i.text])).toEqual([
       ["assistant", "Let me check. "],
-      ["tool", "get_contract_status"],
+      ["tool", "get_contract_overview"],
       ["assistant", "It is in Review."],
     ]);
   });
@@ -54,7 +54,7 @@ describe("applyEvent", () => {
   it("shows a tool step running, then finished, matched by its id", () => {
     let s = run([
       ["tool_started", { tool_name: "read_contract", tool_use_id: "a" }],
-      ["tool_started", { tool_name: "find_in_contract", tool_use_id: "b" }],
+      ["tool_started", { tool_name: "contract_versions", tool_use_id: "b" }],
     ]);
     s = run([["tool_finished", { tool_use_id: "b" }]], s);
     expect(s.items.map((i) => i.tool?.status)).toEqual(["running", "done"]);
@@ -146,25 +146,24 @@ describe("how steps are shown", () => {
     expect(toolLabel("edit_contract", "running")).toBe("Drafting suggested changes");
     expect(toolLabel("edit_contract", "done")).toBe("Drafted suggested changes");
     expect(toolLabel("advance_contract_stage", "done")).toBe("Moved the contract");
-    expect(toolLabel("compare_contract_versions", "running")).toBe("Comparing the versions");
-    expect(toolLabel("compare_contract_versions", "done")).toBe("Compared the versions");
-    expect(toolLabel("list_contract_versions", "done")).toBe("Checked the versions");
+    expect(toolLabel("contract_versions", "running")).toBe("Checking the versions");
+    expect(toolLabel("contract_versions", "done")).toBe("Checked the versions");
   });
   it("says so when a step did not work", () => {
     expect(toolLabel("edit_contract", "error")).toBe("Drafting suggested changes didn't work");
   });
   it("says a step the rules refused was not done, rather than that it broke", () => {
     expect(toolLabel("advance_contract_stage", "refused")).toBe("Moving the contract — not done");
-    expect(toolLabel("list_renewals", "refused")).toBe("List renewals — not done");
+    expect(toolLabel("find_requests", "refused")).toBe("Find requests — not done");
   });
   it("makes readable words of a tool it has no wording for", () => {
-    expect(toolLabel("list_renewals", "running")).toBe("List renewals…");
-    expect(toolLabel("list_renewals", "done")).toBe("List renewals");
+    expect(toolLabel("find_requests", "running")).toBe("Find requests…");
+    expect(toolLabel("find_requests", "done")).toBe("Find requests");
   });
 
   it("offers the Review tab after suggestions and the Lifecycle tab after the stage", () => {
     expect(shortcutsFor(["edit_contract"])).toEqual(["review"]);
-    expect(shortcutsFor(["list_contract_suggestions", "get_contract_status"])).toEqual(["review", "lifecycle"]);
+    expect(shortcutsFor(["review_suggestions", "get_contract_overview"])).toEqual(["review", "lifecycle"]);
     expect(shortcutsFor(["advance_contract_stage"])).toEqual(["lifecycle"]);
     expect(shortcutsFor(["read_contract"])).toEqual([]);
   });
@@ -182,7 +181,7 @@ describe("how steps are shown", () => {
 
   it("asks about a stage move in its own words, and about anything else generically", () => {
     expect(confirmCopy("advance_contract_stage")).toEqual({ title: "Move this contract to another stage?", ok: "Confirm move" });
-    expect(confirmCopy("add_contract_comment")).toEqual({ title: "Confirm: add contract comment?", ok: "Confirm" });
+    expect(confirmCopy("contract_comments")).toEqual({ title: "Confirm: contract comments?", ok: "Confirm" });
   });
 });
 

@@ -88,10 +88,22 @@ def clean_aliases(aliases) -> list[str]:
     return out
 
 
+def our_entity_named(db: Session, org_id: str, name: str | None) -> str | None:
+    """Our legal entity this name is (its name or an alias, normalized), else None. An AI reading a document
+    can't tell our side from theirs, so code checks every counterparty name against our register."""
+    from app.notices.checks import match_entity  # local: notices imports parties
+
+    hits = match_entity(db, org_id, name).candidates
+    return hits[0][1] if hits else None
+
+
 def create(db: Session, *, actor: User, kind: str, payload) -> dict:
     model = _MODELS[kind]
     name = _clean_name(payload.name)
     if kind == "counterparty":
+        ours = our_entity_named(db, actor.org_id, name)
+        if ours:
+            raise HTTPException(422, f'"{name}" is our own legal entity ({ours}), not a counterparty')
         _require_counterparty_details(payload)
     existing = db.scalar(select(model).where(model.org_id == actor.org_id,
                                              func.lower(model.name) == name.lower()))

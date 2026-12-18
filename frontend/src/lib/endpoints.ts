@@ -108,6 +108,7 @@ import type {
   IntakeTask,
   IntakeHandoff,
   RequestActivity,
+  RequestComment,
   RequestCounterparty,
   IntakeAssignee,
   IntakeMyWork,
@@ -1732,6 +1733,13 @@ export const intakeApi = {
     apiFetch<IntakeRequest>(`/intake/requests/${id}/handoff`, { method: "POST", body: payload }),
   handoffs: (id: string) => apiFetch<IntakeHandoff[]>(`/intake/requests/${id}/handoffs`),
   activity: (id: string) => apiFetch<RequestActivity>(`/intake/requests/${id}/activity`),
+  // answers only (field values, missing-info answers): the requester may save these on their own request
+  answer: (id: string, payload: { field_values?: Record<string, unknown>; missing_info_answers?: Record<string, string>; description?: string }) =>
+    apiFetch<IntakeRequest>(`/intake/requests/${id}/answers`, { method: "POST", body: payload }),
+  // comments on the request itself (a request with a workflow also has the run's comments)
+  comments: (id: string) => apiFetch<RequestComment[]>(`/intake/requests/${id}/comments`),
+  addComment: (id: string, body: string) =>
+    apiFetch<RequestComment>(`/intake/requests/${id}/comments`, { method: "POST", body: { body } }),
   counterparty: (id: string) =>
     apiFetch<RequestCounterparty>(`/intake/requests/${id}/counterparty`),
   requestSummary: (id: string) =>

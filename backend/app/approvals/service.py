@@ -20,7 +20,6 @@ from app.core.audit import write_audit_log, write_timeline_event
 from app.core.config import settings
 from app.core.database import new_uuid
 from app.core.enums import ApprovalStatus, ContractLifecycleStage, UserStatus
-from app.core.money import to_money
 from app.core.rbac import has_permission
 from app.core.security import create_token_secret, hash_token
 from app.integrations.resend import EmailSender, resend_client
@@ -52,10 +51,9 @@ APPROVAL_TOKEN_TTL_HOURS = 48  # 2 days
 
 class ContractSubject:
     """A contract driven through the approval ladder — preserves the original
-    contract-only behaviour exactly (stage guards, fast-lane, stage transitions)."""
+    contract-only behaviour exactly (stage guards, stage transitions)."""
 
     kind = "contract"
-    allow_fast_lane = True
 
     def __init__(self, contract: Contract, *, version_id: str | None = None):
         self.contract = contract
@@ -110,57 +108,6 @@ class ContractSubject:
                 status.HTTP_409_CONFLICT,
                 f"Cannot submit a contract in '{self.contract.lifecycle_stage}' for approval",
             )
-
-    def try_fast_lane(self, db: Session, *, user: User, request_id: str | None) -> bool:
-        """Routine contracts route themselves: an eligible NDA skips the approval
-        chain entirely and lands in Signature with a full audit trail. Returns
-        True when fast-laned (the caller then creates no chain)."""
-        reason = _fast_lane_reason(db, contract=self.contract)
-        if not reason:
-            return False
-        from app.notifications.models import Notification
-
-        transition_contract_stage(
-            db,
-            contract=self.contract,
-            to_stage=ContractLifecycleStage.SIGNATURE,
-            actor_user_id=user.id,
-            reason=reason,
-            override=True,
-            override_authorized=True,
-            request_id=request_id,
-        )
-        write_audit_log(
-            db,
-            action="approval.fast_laned",
-            resource_type="contract",
-            resource_id=self.contract.id,
-            org_id=user.org_id,
-            actor_user_id=user.id,
-            request_id=request_id,
-            metadata={"reason": reason},
-        )
-        recipients = {user.id}
-        if self.contract.owner_user_id:
-            recipients.add(self.contract.owner_user_id)
-        for uid in recipients:
-            db.add(
-                Notification(
-                    org_id=user.org_id,
-                    user_id=uid,
-                    channel="in_app",
-                    event_type="approval.fast_laned",
-                    subject=f"Fast-laned to signature: {self.contract.title}",
-                    body=(
-                        f'"{self.contract.title}" qualified for the NDA fast-lane '
-                        "(low risk, within value cap, no open high-severity issues) "
-                        "and skipped approval — it is ready to send for signature."
-                    ),
-                    status="sent",
-                )
-            )
-        db.commit()
-        return True
 
     def guard_can_decide(self, db: Session) -> None:
         if self.contract.lifecycle_stage != ContractLifecycleStage.APPROVAL:
@@ -225,41 +172,6 @@ def _subject_clause(subject):
     if subject.kind == "contract":
         return ApprovalRequest.contract_id == subject.id
     return ApprovalRequest.intake_request_id == subject.id
-
-
-_NDA_TYPES = {"nda", "non_disclosure_agreement", "non-disclosure agreement", "mutual nda"}
-
-
-def _fast_lane_reason(db: Session, *, contract: Contract) -> str | None:
-    """Low-risk NDA under the value cap → skip Approval, straight to Signature.
-    Returns the audit reason, or None.
-
-    "Low-risk" is contracts.risk.contract_risk's band, computed now -- never the cached
-    column. It is "low" only when Claude reviewed this text against the NDA playbook's
-    latest published rules and every finding is resolved or low (a conceded high still
-    counts, so whoever waived it can't send their own concession down the fast lane).
-    Unknown (no such review) fails closed: the NDA takes the normal Approval rung."""
-    from app.contracts.risk import contract_risk
-
-    if not settings.nda_fast_lane_enabled:
-        return None
-    if (contract.contract_type or "").strip().lower() not in _NDA_TYPES:
-        return None
-    # NDAs carry no money (the NDA form never asks), so no value is normal and the cap
-    # applies only to a stated one. The cap is in the default currency; a value in another
-    # currency can't be compared with it, so it doesn't qualify (as _grant_covers does).
-    # A stated value with no currency is unknown money, so it doesn't qualify either.
-    if contract.value_amount is not None and (
-        (contract.currency or "").upper() != settings.default_currency.upper()
-        or to_money(contract.value_amount) > to_money(settings.nda_fast_lane_max_value)
-    ):
-        return None
-    if contract_risk(db, contract)["band"] != "low":
-        return None
-    return (
-        "Fast-lane: low-risk NDA auto-approved to signature (playbook-reviewed by Claude "
-        "on this text with no unresolved findings above low, value within cap)"
-    )
 
 
 def plan_chain(
@@ -478,11 +390,6 @@ class ApprovalsService:
         ).all()
         if existing:
             return existing
-
-        if subject.allow_fast_lane and subject.try_fast_lane(
-            db, user=user, request_id=request_id
-        ):
-            return []
 
         # The workflow's Approval step decides who approves — a person, the
         # requester, or a team — and nothing else does. Condition-driven approval

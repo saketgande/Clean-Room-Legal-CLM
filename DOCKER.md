@@ -43,8 +43,8 @@ make nuke        # stop & DELETE the postgres/redis/contract volumes (full reset
 
 ## Development vs production mode
 
-There are two Docker modes. Development is the **default** (it uses
-`docker-compose.override.yml`, which Compose auto-merges).
+There are two Docker modes, one file each. Development is the **default**:
+`docker-compose.yml`. Production: `deploy/docker-compose.prod.yml`.
 
 | | Development (default) | Production |
 | --- | --- | --- |
@@ -61,8 +61,8 @@ the macOS host reliably reach the containers.) Use this while you work.
 In **production**, code is built into the images, so a code change needs a
 rebuild (`make prod-build`). Use this to validate a release-like run.
 
-`make prod` runs `docker compose -f docker-compose.yml up` — the `-f` skips the
-override file, which is what flips it from dev to prod.
+`make prod` runs `docker compose -f deploy/docker-compose.prod.yml --project-directory . up`
+(`--project-directory .` makes its `./backend`-style paths resolve from the repo root).
 
 ## What runs
 

@@ -69,7 +69,8 @@ class SignaturesService:
         """Refuse to send a version that nobody approved. Approval belongs to a version, but the
         stage gate looks only at the contract's stage, so a contract approved at one version and
         edited afterwards stayed at Signature and could go out with the new, unapproved text.
-        A contract that never went through approval (a fast-lane NDA) has nothing to be out of date.
+        A contract that never went through approval (its workflow has no Approval step) has nothing to be
+        out of date.
         Whoever may override the signature gate may send it anyway."""
         if override:
             return

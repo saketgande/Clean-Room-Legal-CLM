@@ -186,7 +186,7 @@ for registered_spec in [
         description="Assistant chat with contract handles, citations, and tools.",
         execution_mode="assistant",
         prompt_key="assistant_streaming",
-        prompt_version="1.1.0",
+        prompt_version="1.1.1",  # 1.1.0 (output models) + the tools rework (was 1.0.8 on its branch)
         input_model=None,
         output_model=AssistantAnswerOutput,
         required_permission="assistant:use",

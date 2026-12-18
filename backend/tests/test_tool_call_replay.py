@@ -39,9 +39,11 @@ def _prior(status, result=None):
     return SimpleNamespace(id="call-1", status=status, result=result)
 
 
-def _replay(db, tool="complete_task"):
+def _replay(db, tool="request_tasks", args=None):
+    spec = tool_registry.get(tool)
     return tr.tool_runtime._replayed_call(
-        db, spec=tool_registry.get(tool), org_id="org-1", session_id="s-1", idempotency_key="k"
+        db, spec=spec, mode=spec.mode(args or {"action": "complete"}), org_id="org-1", session_id="s-1",
+        idempotency_key="k",
     )
 
 
@@ -76,5 +78,13 @@ def test_replay_of_a_call_still_running_is_refused():
 
 def test_read_only_tools_always_run_fresh():
     db = QueueDB(_prior(AssistantToolCallStatus.SUCCEEDED, {"status": "sent"}))
-    assert _replay(db, tool="get_signature_status") is None
+    assert _replay(db, tool="signature_status", args={}) is None
     assert db.queries == 0
+
+
+def test_the_read_action_of_a_tool_that_also_acts_runs_fresh_and_its_other_actions_replay():
+    """Guards a merged tool's list being answered from a ten-minute-old copy because its accept is replayable."""
+    db = QueueDB(_prior(AssistantToolCallStatus.SUCCEEDED, {"open_suggestions": 3}))
+    assert _replay(db, tool="review_suggestions", args={"action": "list"}) is None
+    assert db.queries == 0
+    assert _replay(db, tool="review_suggestions", args={"action": "accept"}) == {"open_suggestions": 3}

@@ -104,9 +104,25 @@ def citations_from_tool_result(result: dict | None) -> list[dict]:
 # persisted blocks once the answer lands).
 REQUEST_LINK_TOOLS = {
     "create_intake_request",
-    "get_intake_request",
-    "start_intake_workflow",
-    "advance_intake_workflow",
+    "get_request",
+    "request_workflow",
+    "update_intake_request",
+    "add_request_comment",
+    "draft_contract_from_request",
+}
+# Tools whose result carries `link`, the page the change or record is on (a notice, a trademark,
+# renewals, a request's or contract's approvals); persisted so the "Open" button survives reload.
+PAGE_LINK_TOOLS = {
+    "log_notice",
+    "notice_action",
+    "notice_deadlines_and_hearings",
+    "draft_notice_response",
+    "save_party",
+    "get_approval_chain",
+    "decide_renewal",
+    "find_trademarks",
+    "file_trademark_request",
+    "get_related",
 }
 
 
@@ -157,6 +173,10 @@ def accumulate_block(blocks: list[dict], event: dict) -> None:
                     ):
                         art["request_id"] = result["id"]
                         art["request_ref"] = result["ref"]
+                    link = result.get("link")
+                    if b.get("name") in PAGE_LINK_TOOLS and isinstance(link, str) and link.startswith("/") \
+                            and not link.startswith("//"):
+                        art["link"] = link
                     if art:
                         b["artifact"] = art
                 break

@@ -447,3 +447,54 @@ def test_org_access_module_is_not_imported_for_writing_only_reading_helpers():
     }
     assert "ancestor_unit_ids" not in defined_functions
     assert "active_grants_for_user" not in defined_functions
+
+
+# --- "Switch role" narrows what a multi-role person can see and do ----------
+
+
+def test_switching_to_a_role_hides_what_only_the_other_role_grants(db: Session, tree: Tree):
+    """Regression: roles held are a union, but the top-bar role switch means
+    "use the app as this role". It used to change only the label: an admin who
+    switched to member kept every admin screen, permission and the admin
+    shortcut, because every check read all of the person's grants."""
+    from app.auth.models import Permission
+    from app.core import org_access
+    from app.core.access import is_org_admin
+
+    perm = db.query(Permission).filter(Permission.value == "admin_panel:access").one_or_none()
+    if perm is None:
+        perm = Permission(value="admin_panel:access")
+        db.add(perm)
+        db.flush()
+    admin_screen = _get_or_create_screen(db, code="test_admin_only")
+    member_screen = _get_or_create_screen(db, code=SCREEN)
+    boss = _make_role(db, org_id=tree.org.id, name="boss")
+    boss.permissions = [perm]
+    member = _make_role(db, org_id=tree.org.id, name="member")
+    user = _make_user(db, org_id=tree.org.id, label="both")
+    _make_grant(db, user=user, role=boss, org_unit=tree.global_unit)
+    _make_grant(db, user=user, role=member, org_unit=tree.global_unit)
+    _make_grant_row(db, org_id=tree.org.id, role=boss, screen=admin_screen, level_code="VIEW", org_unit=None)
+    _make_grant_row(db, org_id=tree.org.id, role=member, screen=member_screen, level_code="VIEW", org_unit=None)
+    db.refresh(user)
+
+    # No role chosen: everything held counts.
+    assert {"test_admin_only", SCREEN} <= set(screen_access.resolve_all_screen_access(db, user=user))
+    assert "admin_panel:access" in org_access.effective_permission_values(db, user=user)
+
+    user.active_role_id = member.id
+    db.flush()
+    seen = set(screen_access.resolve_all_screen_access(db, user=user))
+    assert SCREEN in seen
+    assert "test_admin_only" not in seen
+    assert screen_access.resolve_screen_access(db, user=user, screen_code="test_admin_only").level is None
+    assert "admin_panel:access" not in org_access.effective_permission_values(db, user=user)
+    assert not org_access.resolve_access(
+        db, user=user, permission="admin_panel:access", org_unit_id=tree.global_unit.id
+    ).allowed
+    assert not is_org_admin(user)
+
+    user.active_role_id = boss.id
+    db.flush()
+    assert "test_admin_only" in set(screen_access.resolve_all_screen_access(db, user=user))
+    assert is_org_admin(user)

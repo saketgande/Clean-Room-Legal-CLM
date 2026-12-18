@@ -23,8 +23,9 @@ make nuke            # stop + DELETE all volumes (full reset)
 Frontend <http://localhost:3000> · API <http://localhost:8000> (`/healthz`, `/docs`).
 Source under `backend/` and `frontend/` is bind-mounted and hot-reloads.
 
-`make prod` / `prod-build` use the base compose file only (built images, no bind
-mounts); the default `dev` target auto-merges `docker-compose.override.yml`.
+There is ONE dev compose file, `docker-compose.yml` (hot reload, source mounted).
+`make prod` / `prod-build` use `deploy/docker-compose.prod.yml` instead (built images,
+no bind mounts), run from the repo root with `--project-directory .`.
 
 ### Tests and lint
 
@@ -444,7 +445,10 @@ that ran (`_send_back_after_rejection`), recording a `kind="return"` comment the
 lifecycle bar shows; it only stops the run when there's no earlier Review/Drafting
 step. **Approvals start only from a workflow's Approval step** — the manual
 submit route, the intake submit route and the assistant's `submit_for_approval`
-tool were deleted (2026-09-29).
+tool were deleted (2026-09-29). **A request follows its workflow's steps exactly:** an
+Approval step always asks its approver, and no app-wide rule may skip it. The NDA fast
+lane (clean, no-value NDAs auto-approved to Signature, its step shown Done) was removed
+2026-12-14; a "fast" path is a workflow with no Approval step.
 
 Stages that aren't mostly workflow steps get their rows from their own tables —
 request events (Intake), signers (Signature), obligations + renewal (Active),

@@ -34,7 +34,6 @@ class IntakeApprovalSubject:
     """
 
     kind = "intake_request"
-    allow_fast_lane = False
     version_id = None  # intake requests have no contract version
 
     def __init__(self, request: IntakeRequest, *, type_key: str | None):
@@ -97,9 +96,6 @@ class IntakeApprovalSubject:
     def precheck(self, db: Session) -> None:
         if self.request.status == "closed":
             raise HTTPException(409, "Request is closed — file a follow-up")
-
-    def try_fast_lane(self, db: Session, *, user: User, request_id: str | None) -> bool:
-        return False
 
     def guard_can_decide(self, db: Session) -> None:
         if self.request.status == "closed":

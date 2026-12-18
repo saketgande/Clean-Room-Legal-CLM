@@ -28,10 +28,9 @@ _RANK = {"low": 1, "medium": 2, "high": 3, "critical": 4}
 # accepted / waived are concessions -- the deviating wording stays in the contract,
 # so it keeps counting. Otherwise whoever conceded could talk the band down past the
 # approver whose authority exists to see conceded risk. rejected / escalated mean we
-# pushed back, and the wording still stands. "fixed" (our wording accepted) does not
-# close it either: the edit lands in a NEW version, and until then the deviating
-# wording is still in this text. Once it lands, this run no longer qualifies (the text
-# changed) and the automatic re-review gives the new band.
+# pushed back, and the wording still stands. "fixed" (our wording accepted) closes it only
+# once the accepted version is the text (contract_risk, ``landed``): it is set when the edit
+# is accepted, and the batch may land later; until then the deviating wording is still here.
 _RESOLVED = frozenset({"accepted_fallback"})
 _CONCEDED = frozenset({"accepted", "waived"})
 _MAX_DRIVERS = 8
@@ -101,7 +100,7 @@ def _no_playbook_note(db: Session, contract: Contract) -> str:
 
 def _review_runs(db: Session, contract: Contract):
     """(playbook, same-text version ids, every run of this contract against that playbook,
-    the runs that qualify). playbook is None when none covers this contract (nothing matches
+    the runs that qualify, the version ids accepted changes were made on since). playbook is None when none covers this contract (nothing matches
     its type, or the playbook it was pinned to is gone); the run lists are then empty (the
     version ids are still given). The ONE place that decides which reviews count: the band, the list of
     open findings and the checklist all read it, so they cannot disagree.
@@ -121,9 +120,10 @@ def _review_runs(db: Session, contract: Contract):
     from app.playbooks.service import PlaybooksService, latest_published_version_id
 
     playbook = PlaybooksService(db).playbook_for_contract(contract)
-    version_ids = same_text_version_ids(db, contract)
+    landed: set[str] = set()
+    version_ids = same_text_version_ids(db, contract, landed=landed)
     if playbook is None:
-        return None, version_ids, [], []
+        return None, version_ids, [], [], landed
     rows = db.execute(
         select(
             PlaybookRun.id,
@@ -149,7 +149,7 @@ def _review_runs(db: Session, contract: Contract):
         and r.model_name == "claude"
         and r.validation_status in ("valid", "needs_review")
     ]
-    return playbook, version_ids, rows, qualifying
+    return playbook, version_ids, rows, qualifying, landed
 
 
 def current_open_findings(db: Session, contract: Contract) -> list:
@@ -167,7 +167,7 @@ def current_open_findings(db: Session, contract: Contract) -> list:
     from app.core.enums import PlaybookStatus
     from app.playbooks.models import PlaybookDeviation, PlaybookRun, PlaybookVersion
 
-    _playbook, version_ids, _rows, qualifying = _review_runs(db, contract)
+    _playbook, version_ids, _rows, qualifying, _landed = _review_runs(db, contract)
     if qualifying:
         run_ids = [r.id for r in qualifying]
     elif version_ids:
@@ -213,7 +213,7 @@ def contract_risk(db: Session, contract: Contract) -> dict:
         "note": None,
         "computed_at": utcnow().isoformat(),
     }
-    playbook, version_ids, rows, qualifying = _review_runs(db, contract)
+    playbook, version_ids, rows, qualifying, landed = _review_runs(db, contract)
     if playbook is None:
         summary["note"] = _no_playbook_note(db, contract)
         return summary
@@ -246,6 +246,11 @@ def contract_risk(db: Session, contract: Contract) -> dict:
             PlaybookDeviation.playbook_run_id.in_([r.id for r in qualifying]),
         )
     ).all()
+    # A review of the version accepted changes were made on: its "fixed" findings are in the text now.
+    # ponytail: a run-level check; a fix accepted in a batch still waiting to land, on a run whose
+    # earlier batch did land, reads closed early. Track the landing per edit if that matters.
+    landed_runs = {r.id for r in qualifying if r.contract_version_id in landed}
+    devs = [d for d in devs if not (d.status == "fixed" and d.playbook_run_id in landed_runs)]
     keyed = [(d.severity, d.status, d.playbook_run_id in unverified_runs) for d in devs]
     open_devs: list[tuple[int, PlaybookDeviation]] = []
     for d, (severity, status, unverified) in zip(devs, keyed, strict=True):

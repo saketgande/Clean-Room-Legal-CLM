@@ -578,7 +578,8 @@ def test_a_repeat_request_is_asked_again_not_answered_from_the_first_calls_queue
     _prior_call(w, other, session_id)
 
     def replayed(name):
-        return run._replayed_call(w.db, spec=registry.tool_registry.get(name), org_id=w.org.id,
+        spec = registry.tool_registry.get(name)
+        return run._replayed_call(w.db, spec=spec, mode=spec.mode({}), org_id=w.org.id,
                                   session_id=session_id, idempotency_key="k-1")
 
     assert replayed("extract_obligations") is None
@@ -603,5 +604,5 @@ def test_the_tool_descriptions_tell_the_model_what_to_read_before_answering():
     description says to. The system prompt is untouched."""
     spec = registry.tool_registry.get
     assert "summary" in spec("list_obligations").description and "unread_contracts" in spec("list_obligations").description
-    assert "need a date" in spec("my_attention_items").description
+    assert "need a date" in spec("my_work").description
     assert "not report those as queued" in spec("extract_obligations").description

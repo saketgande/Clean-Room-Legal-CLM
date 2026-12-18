@@ -25,7 +25,7 @@ class CitationValidationResult(BaseModel):
 class ContractMetadataOutput(BaseModel):
     title: str | None = Field(default=None, description="The contract's title as printed; null if none is stated.")
     contract_type: str | None = Field(default=None, description="What kind of agreement it is (e.g. NDA, MSA), as stated.")
-    counterparty_name: str | None = Field(default=None, description="The other party's full legal name exactly as stated.")
+    counterparty_name: str | None = Field(default=None, description="The other party's full legal name exactly as stated: never one of our_legal_entities in the input.")
     jurisdiction: str | None = Field(default=None, description="Governing-law jurisdiction, standardized name; null if not stated.")
     risk_level: Literal["low", "medium", "high"] | None = Field(default=None, description="Overall risk only if the text makes it plain; otherwise null.")
     value_amount: float | None = Field(default=None, description="Total or annual contract value as a plain number, no currency symbol.")

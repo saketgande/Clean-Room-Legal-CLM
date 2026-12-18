@@ -3,6 +3,7 @@ flow runs (start / advance / human-step / refresh)."""
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app.contracts.lifecycle import redline_override
@@ -82,13 +83,32 @@ def _authorize_run(db: Session, run: WorkflowRun, user) -> WorkflowRun:
     return run
 
 
+def _lock_run(db: Session, run_id: str) -> WorkflowRun | None:
+    """Lock the run row FOR UPDATE NOWAIT, or 409 if another request holds it.
+
+    Never wait for the lock: these routes are `async def` and the sync session
+    blocks the event loop, while the holder keeps the lock across an await (an
+    approval email, an AI call) and needs that same loop to finish. Waiting froze
+    the whole backend until the 6-minute idle-transaction timeout rolled the
+    holder back, after its approval emails had gone out (2026-12-14). The page's
+    pump and the 2-minute resume beat retry, so a refused refresh costs nothing."""
+    try:
+        return db.get(WorkflowRun, run_id, with_for_update={"nowait": True})
+    except OperationalError as exc:
+        if getattr(exc.orig, "sqlstate", None) != "55P03":  # lock_not_available
+            raise
+        db.rollback()
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "This workflow is being updated right now. Try again in a moment."
+        ) from exc
+
+
 def _get_run(db: Session, user, run_id: str) -> WorkflowRun:
-    # Lock the run row FOR UPDATE (M3): the frontend pump and a manual
-    # refresh/complete-step can fire near-simultaneously; without this both read
-    # the same current_index and execute the step twice (e.g. two contracts
-    # drafted). The second caller blocks until the first commits, then sees the
-    # advanced state. Only the mutating routes (complete-step, refresh) use this.
-    r = db.get(WorkflowRun, run_id, with_for_update=True)
+    # Lock the run row (M3): the frontend pump and a manual refresh/complete-step
+    # can fire near-simultaneously; without this both read the same current_index
+    # and execute the step twice (e.g. two contracts drafted). The second caller
+    # gets a 409 and its retry sees the advanced state. Only the mutating routes use this.
+    r = _lock_run(db, run_id)
     if r is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Workflow run not found")
     return _authorize_run(db, r, user)
@@ -249,7 +269,7 @@ async def counterparty_send(run_id: str, payload: CounterpartySendPayload, http_
                             db: Session = Depends(get_db),
                             current_user=Depends(require_permission("intake:read"))):
     # Same reasoning as counterparty_state: counterparty._authorize is the gate.
-    run = db.get(WorkflowRun, run_id, with_for_update=True)
+    run = _lock_run(db, run_id)
     if run is None or run.org_id != current_user.org_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Workflow run not found")
     return await counterparty_svc.send_to_counterparty(

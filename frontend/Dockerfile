@@ -23,7 +23,7 @@ ENV NEXT_PUBLIC_API_BASE_URL=${NEXT_PUBLIC_API_BASE_URL}
 RUN npm run build && npm prune --omit=dev
 
 # --- Dev stage: full deps + `next dev` (hot reload) -----------------------
-# Selected by docker-compose.override.yml (build target: dev). At runtime the
+# Selected by docker-compose.yml (build target: dev). At runtime the
 # source is bind-mounted over /app and an anonymous volume preserves this
 # stage's node_modules (which still includes devDependencies). Kept BEFORE the
 # runtime stage so the default (no target) build is still production.

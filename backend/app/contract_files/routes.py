@@ -2171,12 +2171,9 @@ def _apply_decided_redline(
         actor_user_id=user.id,
         details={"contract_version_id": new_version.id, "accepted_edits": len(accepted)},
     )
-    # Accepted wording is new text, so the old review no longer covers it and the risk
-    # band reads unknown. Re-run the playbook review once clause extraction is done
-    # (_maybe_auto_review) instead of leaving every fixed contract at unknown. It is a
-    # re-check only: it lists what still applies but writes no new redlines or AI fixes, so
-    # deciding the last suggestion no longer starts another round of suggestions to decide.
-    auto_review.request_review(contract, after=auto_review.AFTER_ACCEPT)
+    # No new review: the accepted wording is the review's own, so that review still covers the
+    # new version (same_text_version_ids) and its accepted findings read fixed. Only a person's
+    # own edit afterwards starts one (editor.py).
     requeue_contract_ai_jobs(db, user=user, contract=contract, version=new_version)
     return new_version
 

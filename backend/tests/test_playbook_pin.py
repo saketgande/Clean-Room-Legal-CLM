@@ -180,7 +180,7 @@ def test_a_better_named_playbook_published_later_does_not_review_a_pinned_contra
 
 def test_the_band_counts_only_the_pinned_playbooks_reviews(db):
     """Same takeover, seen from the band: a run of the better-named playbook (here with a critical
-    finding) must not count, or an approval or fast-lane decision flips when someone publishes it."""
+    finding) must not count, or an approval decision flips when someone publishes it."""
     w = _pinned_world(db)
     better, better_pv = _publish(db, w.contract.org_id, BETTER)
     pinned_run = _review(w, w.playbook, w.pv, ("governing_law", "low", "Governing law is Mars", "laws of Mars"))

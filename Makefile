@@ -6,8 +6,8 @@
 # Run `make help` for the full list.
 
 COMPOSE      ?= docker compose
-# Production = base file only (ignores docker-compose.override.yml).
-COMPOSE_PROD ?= docker compose -f docker-compose.yml
+# docker-compose.yml is the dev stack; production has its own file (built images, no mounts).
+COMPOSE_PROD ?= docker compose -f deploy/docker-compose.prod.yml --project-directory .
 
 .PHONY: help dev dev-build up up-build prod prod-build down stop restart logs ps \
         migrate seed shell test test-db test-db-reset rebuild nuke local local-backend local-frontend
@@ -45,7 +45,7 @@ backend/.env:
 	@cp backend/.env.example backend/.env
 	@echo "[make] created backend/.env from backend/.env.example — add your API keys + secrets there."
 
-# --- Development (default): docker-compose.override.yml is auto-merged ----
+# --- Development (default): docker-compose.yml ---------------------------
 dev: up
 dev-build: up-build
 
@@ -55,7 +55,7 @@ up: backend/.env
 up-build: backend/.env
 	$(COMPOSE) up -d --build
 
-# --- Production: base compose file only ----------------------------------
+# --- Production: deploy/docker-compose.prod.yml ---------------------------
 prod: backend/.env
 	$(COMPOSE_PROD) up -d
 

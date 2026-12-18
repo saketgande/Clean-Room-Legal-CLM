@@ -86,10 +86,10 @@ describe("ChatPanel: the conversation", () => {
   });
 
   it("shows each step by name, running or done", () => {
-    panel({ items: [item("1", "user", "Tighten it"), tool("2", "read_contract", "done"), tool("3", "edit_contract", "running"), tool("4", "find_in_contract", "error")] });
+    panel({ items: [item("1", "user", "Tighten it"), tool("2", "read_contract", "done"), tool("3", "edit_contract", "running"), tool("4", "contract_versions", "error")] });
     expect(screen.getByText("Read the contract")).toBeInTheDocument();
     expect(screen.getByText("Drafting suggested changes")).toBeInTheDocument();
-    expect(screen.getByText("Searching the contract didn't work")).toBeInTheDocument();
+    expect(screen.getByText("Checking the versions didn't work")).toBeInTheDocument();
   });
 
   it("shows a step the rules refused as not done, in its own style and not as a failure", () => {
@@ -241,8 +241,8 @@ describe("ChatPanel: the confirmation card", () => {
   });
 
   it("still asks sensibly for an action it has no special wording for", () => {
-    panel({ pending: { ...stageCard, toolName: "add_contract_comment", details: {} } });
-    expect(screen.getByText("Confirm: add contract comment?")).toBeInTheDocument();
+    panel({ pending: { ...stageCard, toolName: "contract_comments", details: {} } });
+    expect(screen.getByText("Confirm: contract comments?")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Confirm" })).toBeInTheDocument();
   });
 });

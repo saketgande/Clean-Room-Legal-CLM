@@ -141,7 +141,7 @@ def review_state(db: Session, contract: Contract, *, now: datetime | None = None
     return {"state": "interrupted", "reason": reason, "since": began, "job_id": job_id, "after": after}
 
 
-def retry_review(db: Session, *, contract: Contract, actor) -> dict[str, Any]:
+def retry_review(db: Session, *, contract: Contract, actor, by_workflow: bool = False) -> dict[str, Any]:
     """Run the contract's AI review again as its own job. Commits.
 
     Returns ``{"status": ..., "job_id": ...}`` where status is
@@ -156,7 +156,7 @@ def retry_review(db: Session, *, contract: Contract, actor) -> dict[str, Any]:
     kept), tracked-change redlines and the job that drafts fixes for the issues without wording. The job takes over the review by naming itself in
     ``auto_review_attempt``; the older job, if it was only slow, then skips its review. If it had
     already begun one, the review runs twice, and that is the worst case."""
-    if not can_retry(db, user=actor):
+    if not by_workflow and not can_retry(db, user=actor):
         raise HTTPException(
             status.HTTP_403_FORBIDDEN, "Restarting the AI review needs permission to redline and to run playbooks."
         )
@@ -201,7 +201,7 @@ def retry_review(db: Session, *, contract: Contract, actor) -> dict[str, Any]:
         resource_type="contract",
         resource_id=contract.id,
         event_type="contract.auto_review_retried",
-        title="AI review restarted",
+        title="AI review started by the workflow" if by_workflow else "AI review restarted",
         actor_user_id=actor.id,
         job_id=job.id,
         details={"after": (state or {}).get("reason") or "not_pending"},

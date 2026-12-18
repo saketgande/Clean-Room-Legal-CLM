@@ -27,10 +27,10 @@ from app.contracts.service import ContractService
 from app.core.enums import PlaybookStatus
 from app.playbooks.models import Playbook, PlaybookRule, PlaybookVersion
 from app.playbooks.service import PlaybooksService, execute_playbook_run
-from tests import test_nda_fast_lane
-from tests.test_nda_fast_lane import _nda, add_version
+from tests import test_contract_risk_band
+from tests.test_contract_risk_band import _nda, add_version
 
-db = test_nda_fast_lane.db  # the same rolled-back-transaction fixture
+db = test_contract_risk_band.db  # the same rolled-back-transaction fixture
 
 TEXT_1 = (
     "MUTUAL NDA\n"

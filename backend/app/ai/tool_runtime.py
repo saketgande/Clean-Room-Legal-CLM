@@ -12,9 +12,11 @@ from typing import Any
 
 from fastapi import HTTPException, status
 from fastapi.concurrency import run_in_threadpool
+from pydantic import BaseModel, ValidationError
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app.ai import legal_ops_tools as ops
 from app.ai.confirmations import create_confirmation
 from app.ai.models import AIConfirmation
 from app.ai.redaction import redact_ai_payload
@@ -22,44 +24,55 @@ from app.ai.schemas import PortfolioFilter
 from app.ai.tool_policy import is_tool_enabled
 from app.ai.tool_registry import (
     AddCommentInput,
+    AddRequestCommentInput,
     AdvanceContractStageInput,
     AdvanceIntakeWorkflowInput,
-    ArchiveContractInput,
+    AssignRequestInput,
     AttentionItemsInput,
     BrainAskInput,
     CompareContractVersionsInput,
     CompleteObligationInput,
     CompleteTaskInput,
+    ContractCommentsInput,
     ContractHandleInput,
+    ContractVersionsInput,
     CreateIntakeRequestInput,
-    CreateWorkflowInput,
     DecideApprovalInput,
+    DraftContractInput,
     DraftFromTemplateInput,
     EditContractInput,
     ExternalShareInput,
     ExtractObligationsInput,
     FindContractsInput,
     FindInContractInput,
+    FindRequestsInput,
     GenerateContractInput,
     IntakeRequestRef,
     ListContractVersionsInput,
     ListNoticesInput,
     ListObligationsInput,
     ListRenewalsInput,
+    MyWorkInput,
     NoticeRef,
     PlaybookToolInput,
-    PromptRunInput,
     QueryContractsInput,
     ReadContractInput,
     ReadTableCellsInput,
     ReassignRequestInput,
     RedraftContractInput,
+    RequestTasksInput,
+    RequestWorkflowInput,
+    ReviewSuggestionsInput,
     SendForNegotiationInput,
+    ShareContractInput,
     SignatureLinkInput,
     SignatureSendInput,
     SignatureStatusInput,
     StartIntakeWorkflowInput,
     TabularReviewInput,
+    TabularReviewToolInput,
+    UpdateIntakeRequestInput,
+    UpdateObligationInput,
     tool_registry,
 )
 from app.approvals.models import ApprovalRequest
@@ -113,8 +126,6 @@ from app.jobs.service import JobsService
 from app.obligations.models import Obligation
 from app.playbooks.models import Playbook, PlaybookVersion
 from app.playbooks.service import PlaybooksService, execute_playbook_run
-from app.prompt_library.builtin import builtin_prompts
-from app.prompt_library.models import Prompt, PromptRun
 from app.renewals.models import RenewalEvent
 from app.signatures.models import SignatureRecipient, SignatureRequest
 from app.signatures.service import SignaturesService
@@ -126,6 +137,35 @@ from app.tabular_review.service import dispatch_cells
 QUERY_WAIT_SECONDS = 90
 QUERY_POLL_SECONDS = 3
 QUERY_LIST_LIMIT = 50
+
+
+def _as(model: type[BaseModel], data: dict[str, Any]) -> Any:
+    """One action of a merged tool, as the input model its handler always took. A field that action
+    needs and the call left out is a 422 in words, not a crash."""
+    try:
+        return model.model_validate(data)
+    except ValidationError as exc:
+        missing = ", ".join(str(e["loc"][0]) for e in exc.errors() if e.get("loc"))
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT,
+                            f"This action needs: {missing or 'more details'}.") from exc
+
+
+def _draft_problem(db: Session, payload: Any, user: User) -> str | None:
+    """Why draft_contract cannot run as asked, before the card is shown."""
+    if payload.mode == "template":
+        if not payload.doc_type or not (payload.counterparty or "").strip():
+            return "Template drafting needs doc_type (nda, msa, consultancy, sow, vendor, saas or dpa) and the counterparty's name."
+        return None
+    from app.ai.tool_policy import is_flag_enabled
+    from app.intake.chat_filing import DRAFT_CHOICE_REFUSAL
+
+    if not payload.user_chose_free_drafting:
+        return DRAFT_CHOICE_REFUSAL
+    if not (payload.title or "").strip() or not (payload.instructions or "").strip():
+        return "Free drafting needs the contract's title and instructions saying what to draft."
+    if not is_flag_enabled(db, org_id=user.org_id, key="feature.ai.docx_generation", default=True):
+        return "Free AI drafting is switched off for this organization; draft from the template instead."
+    return None
 
 
 def _case_facts(db: Session, ids: list[str]) -> dict[str, dict[str, Any]]:
@@ -195,7 +235,8 @@ class ToolRuntime:
         provider_tool_use_id: str | None = None,
         provider_state: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        spec = tool_registry.get(tool_name)
+        spec, tool_input = tool_registry.resolve(tool_name, tool_input)
+        tool_name = spec.name
         if not has_permission(user.permission_values, spec.required_permission):
             raise HTTPException(status.HTTP_403_FORBIDDEN, f"Missing permission: {spec.required_permission}")
         # F-04: hard gate covering the race where an admin disables a tool after it was
@@ -204,23 +245,28 @@ class ToolRuntime:
             raise HTTPException(status.HTTP_403_FORBIDDEN, f"AI tool is disabled: {tool_name}")
         validated_input = spec.input_model.model_validate(tool_input)
         validated_args = validated_input.model_dump(mode="json")
+        # Before any card: the action's own permission (accept needs contract:redline where list does not).
+        extra = spec.extra_permission(validated_args)
+        if extra and not has_permission(user.permission_values, extra):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, f"Missing permission: {extra}")
+        mode = spec.mode(validated_args)
         if tool_name == "create_intake_request":
-            from app.intake.chat_filing import refusal
+            from app.intake.chat_filing import filing_problem
 
-            # Before the confirmation card: the model reads this and asks the user, instead of filing a guess.
-            problem = refusal(**{k: validated_args.get(k) for k in (
-                "type_label", "subject", "description", "department", "counterparty", "estimated_value", "needed_by")})
-            from app.intake.chat_filing import new_party_problem
-
-            problem = problem or new_party_problem(
-                db, user, counterparty=validated_args.get("counterparty"),
-                jurisdiction=validated_args.get("counterparty_jurisdiction"), email=validated_args.get("counterparty_email"))
+            # Before the confirmation card, and everything at once: the model reads this and asks the user
+            # all of it in one message, instead of filing a guess or asking in one round per check.
+            problem = filing_problem(db, user, validated_args)
             if problem:
                 raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, problem)
-        if tool_name == "generate_contract_docx" and not validated_args.get("user_chose_free_drafting"):
-            from app.intake.chat_filing import DRAFT_CHOICE_REFUSAL
-
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, DRAFT_CHOICE_REFUSAL)
+        if tool_name == "update_intake_request":
+            # Refused before the card too: a needed-by in words or an answer that is not an option.
+            problem = self._update_problem(db, payload=validated_input, user=user)
+            if problem:
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, problem)
+        if tool_name == "draft_contract":
+            problem = _draft_problem(db, validated_input, user)
+            if problem:
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, problem)
         # A stage move is the same call only while the contract is in the same state.
         # The same words after it has moved again are a new request, so replaying the
         # first answer would claim a move that never happened. Planning it here also
@@ -232,7 +278,7 @@ class ToolRuntime:
             card = plan.card()
         idempotency_key = _idempotency_key(tool_name, session_id, key_args)
         replay = self._replayed_call(
-            db, spec=spec, org_id=user.org_id, session_id=session_id, idempotency_key=idempotency_key
+            db, spec=spec, mode=mode, org_id=user.org_id, session_id=session_id, idempotency_key=idempotency_key
         )
         if replay is not None:
             return replay
@@ -248,7 +294,7 @@ class ToolRuntime:
             # so redaction never weakens dedup.
             arguments=redact_ai_payload(validated_args),
             status=AssistantToolCallStatus.RUNNING,
-            confirmation_required=spec.requires_confirmation,
+            confirmation_required=mode == "confirm",
             idempotency_key=idempotency_key,
             output_schema_name=spec.output_model.__name__,
             started_at=utcnow(),
@@ -257,7 +303,7 @@ class ToolRuntime:
         )
         db.add(call)
         db.flush()
-        if spec.requires_confirmation:
+        if mode == "confirm":
             confirmation = create_confirmation(
                 db,
                 org_id=user.org_id,
@@ -308,7 +354,7 @@ class ToolRuntime:
             raise
 
     def _replayed_call(
-        self, db: Session, *, spec, org_id: str, session_id: str, idempotency_key: str
+        self, db: Session, *, spec, mode: str, org_id: str, session_id: str, idempotency_key: str
     ) -> dict[str, Any] | None:
         """A side-effecting tool call replayed with identical arguments in the same
         session (a retry, a reconnect, the model repeating itself) must not act
@@ -316,14 +362,11 @@ class ToolRuntime:
         fresh so repeated questions see current data."""
         from datetime import timedelta
 
-        from app.core.enums import AIConfirmationStatus, AssistantToolCategory
+        from app.core.enums import AIConfirmationStatus
 
-        if spec.category == AssistantToolCategory.READ_ONLY:
-            return None
-        if spec.name == "query_contracts":
-            # Always runs fresh: a repeat follows the reading already under way (the filter
-            # reuses it, so nothing is paid twice) and sees what has finished since, where a
-            # replay would hand back the first call's "still reading" snapshot.
+        # A read (query_contracts included: a repeat follows the reading already under way and
+        # sees what has finished since) always runs fresh.
+        if mode == "read":
             return None
         prior = db.scalar(
             select(AssistantToolCall)
@@ -373,9 +416,21 @@ class ToolRuntime:
         )
         if call is None or call.org_id != user.org_id:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Tool call not found")
-        spec = tool_registry.get(call.tool_name)
+        # A confirmation minted under an old tool name runs as the tool that took that job over.
+        try:
+            spec, tool_input = tool_registry.resolve(call.tool_name, confirmation.tool_input)
+        except HTTPException as exc:  # a tool taken out of Ask Aegis since the card was shown
+            call.status = AssistantToolCallStatus.FAILED
+            call.error_message = str(exc.detail)
+            call.finished_at = utcnow()
+            db.flush()
+            raise
         if not has_permission(user.permission_values, spec.required_permission):
             raise HTTPException(status.HTTP_403_FORBIDDEN, f"Missing permission: {spec.required_permission}")
+        validated_input = spec.input_model.model_validate(tool_input)
+        extra = spec.extra_permission(validated_input.model_dump(mode="json"))
+        if extra and not has_permission(user.permission_values, extra):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, f"Missing permission: {extra}")
         # F-04: re-gate on resume. A confirmation may have been minted while the tool was
         # enabled, then disabled before the user confirmed. Without this, the confirm/resume
         # path runs a now-disabled tool (and the flagged tools are exactly the confirm-required
@@ -389,7 +444,6 @@ class ToolRuntime:
             raise HTTPException(status.HTTP_403_FORBIDDEN, f"AI tool is disabled: {call.tool_name}")
         if call.status != AssistantToolCallStatus.CONFIRMED:
             raise HTTPException(status.HTTP_409_CONFLICT, "Tool call is not confirmed")
-        validated_input = spec.input_model.model_validate(confirmation.tool_input)
         call.status = AssistantToolCallStatus.RUNNING
         call.started_at = call.started_at or utcnow()
         # Audit actor: stamp who confirmed this action and the confirmation it ran
@@ -399,7 +453,7 @@ class ToolRuntime:
         try:
             result = await self._execute_validated(
                 db,
-                tool_name=call.tool_name,
+                tool_name=spec.name,
                 payload=validated_input,
                 user=user,
                 session_id=call.session_id,
@@ -432,113 +486,120 @@ class ToolRuntime:
         user: User,
         session_id: str,
     ) -> dict[str, Any]:
+        kw = {"payload": payload, "user": user}
+        ks = {**kw, "session_id": session_id}
+        # Contracts
         if tool_name == "read_contract":
-            return self._read_contract(db, payload=payload, user=user, session_id=session_id)
-        if tool_name == "find_in_contract":
-            return self._find_in_contract(db, payload=payload, user=user, session_id=session_id)
-        if tool_name == "get_contract_status":
-            return self._get_contract_status(db, payload=payload, user=user, session_id=session_id)
-        if tool_name == "list_contract_versions":
-            return self._list_contract_versions(db, payload=payload, user=user, session_id=session_id)
-        if tool_name == "compare_contract_versions":
-            return self._compare_contract_versions(db, payload=payload, user=user, session_id=session_id)
-        if tool_name == "list_workflows":
-            return self._list_workflows(db, user=user)
-        if tool_name == "list_playbooks":
-            return self._list_playbooks(db, user=user)
-        if tool_name == "run_workflow":
-            return self._run_workflow(db, payload=payload, user=user)
-        if tool_name == "generate_contract_docx":
-            return await self._generate_contract_docx(db, payload=payload, user=user)
-        if tool_name == "draft_from_template":
-            return await self._draft_from_template(db, payload=payload, user=user)
-        if tool_name == "edit_contract":
-            return await self._edit_contract(db, payload=payload, user=user, session_id=session_id)
-        if tool_name == "redraft_contract":
-            return await self._redraft_contract(db, payload=payload, user=user, session_id=session_id)
-        if tool_name == "replicate_contract_version":
-            return self._replicate_contract_version(db, payload=payload, user=user, session_id=session_id)
-        if tool_name == "run_playbook_review":
-            return await self._run_playbook_review(
-                db,
-                payload=payload,
-                user=user,
-                session_id=session_id,
-                create_redline=False,
-            )
-        if tool_name == "redline_against_playbook":
-            return await self._run_playbook_review(
-                db,
-                payload=payload,
-                user=user,
-                session_id=session_id,
-                create_redline=True,
-            )
-        if tool_name == "ask_contract_brain":
-            return await self._ask_contract_brain(db, payload=payload, user=user, session_id=session_id)
-        if tool_name == "send_for_signature":
-            return await self._send_for_signature(db, payload=payload, user=user, session_id=session_id)
-        if tool_name == "extract_obligations":
-            return self._extract_obligations(db, payload=payload, user=user, session_id=session_id)
-        if tool_name == "create_tabular_review":
-            return self._create_tabular_review(db, payload=payload, user=user, session_id=session_id)
-        if tool_name == "read_table_cells":
-            return self._read_table_cells(db, payload=payload, user=user)
-        if tool_name == "external_share":
-            return self._external_share(db, payload=payload, user=user, session_id=session_id)
-        if tool_name == "archive_contract":
-            return self._archive_contract(db, payload=payload, user=user, session_id=session_id)
-        if tool_name == "my_attention_items":
-            return self._my_attention_items(db, payload=payload, user=user)
+            if payload.search:
+                return self._find_in_contract(db, **ks | {"payload": _as(FindInContractInput, {
+                    **payload.model_dump(include={"contract_handle", "contract_id"}), "query": payload.search})})
+            return self._read_contract(db, **ks)
+        if tool_name == "get_contract_overview":
+            return self._get_contract_overview(db, **ks)
+        if tool_name == "contract_versions":
+            return self._contract_versions(db, **ks)
         if tool_name == "find_contracts":
-            return self._find_contracts(db, payload=payload, user=user, session_id=session_id)
+            return self._find_contracts(db, **ks)
         if tool_name == "query_contracts":
-            return await self._query_contracts(db, payload=payload, user=user, session_id=session_id)
-        if tool_name == "list_obligations":
-            return self._list_obligations(db, payload=payload, user=user)
-        if tool_name == "create_intake_request":
-            # These three call the AI synchronously; run them off the event loop.
-            return await run_in_threadpool(self._create_intake_request, db, payload=payload, user=user)
-        if tool_name == "get_intake_request":
-            return self._get_intake_request(db, payload=payload, user=user)
-        if tool_name == "start_intake_workflow":
-            return await self._start_intake_workflow(db, payload=payload, user=user)
-        if tool_name == "advance_intake_workflow":
-            return await self._advance_intake_workflow(db, payload=payload, user=user)
-        if tool_name == "create_workflow":
-            return self._create_workflow(db, payload=payload, user=user)
-        if tool_name == "decide_approval":
-            return await self._decide_approval(db, payload=payload, user=user)
-        if tool_name == "reassign_request":
-            return self._reassign_request(db, payload=payload, user=user)
-        if tool_name == "get_signature_link":
-            return self._get_signature_link(db, payload=payload, user=user)
-        if tool_name == "add_contract_comment":
-            return self._add_contract_comment(db, payload=payload, user=user)
-        if tool_name == "send_for_negotiation":
-            return self._send_for_negotiation(db, payload=payload, user=user)
-        if tool_name == "list_notices":
-            return self._list_notices(db, payload=payload, user=user)
-        if tool_name == "draft_notice_response":
-            return await run_in_threadpool(self._draft_notice_response, db, payload=payload, user=user)
-        if tool_name == "complete_obligation":
-            return self._complete_obligation(db, payload=payload, user=user)
-        if tool_name == "list_renewals":
-            return self._list_renewals(db, payload=payload, user=user)
-        if tool_name == "list_my_requests":
-            return self._list_my_requests(db, user=user)
-        if tool_name == "complete_task":
-            return self._complete_task(db, payload=payload, user=user)
-        if tool_name == "get_signature_status":
-            return self._get_signature_status(db, payload=payload, user=user)
+            return await self._query_contracts(db, **ks)
+        if tool_name == "ask_contract_brain":
+            return await self._ask_contract_brain(db, **ks)
+        if tool_name == "draft_contract":
+            return await self._draft_contract(db, **kw)
+        if tool_name == "edit_contract":
+            return await self._edit_contract(db, **ks)
+        if tool_name == "redraft_contract":
+            return await self._redraft_contract(db, **ks)
+        if tool_name == "list_playbooks":
+            return self._list_playbooks(db, **ks)
+        if tool_name == "playbook_review":
+            return await self._run_playbook_review(db, **ks, create_redline=payload.redline)
+        if tool_name == "review_suggestions":
+            return self._review_suggestions(db, **ks)
+        if tool_name == "contract_comments":
+            return self._contract_comments(db, **ks)
         if tool_name == "advance_contract_stage":
-            return await self._advance_contract_stage(db, payload=payload, user=user, session_id=session_id)
-        if tool_name == "list_contract_suggestions":
-            return self._list_contract_suggestions(db, payload=payload, user=user, session_id=session_id)
-        if tool_name == "list_my_approvals":
-            return self._list_my_approvals(db, user=user)
+            return await self._advance_contract_stage(db, **ks)
+        if tool_name == "share_contract":
+            return self._share_contract(db, **ks)
+        if tool_name == "send_for_signature":
+            return await self._send_for_signature(db, **ks)
+        if tool_name == "signature_status":
+            return {**self._get_signature_status(db, **kw), **self._get_signature_link(db, **kw)}
+        if tool_name == "tabular_review":
+            return self._tabular_review(db, **ks)
+        # Obligations and the user's own work
+        if tool_name == "list_obligations":
+            return self._list_obligations(db, **kw)
+        if tool_name == "update_obligation":
+            return self._update_obligation(db, **kw)
+        if tool_name == "extract_obligations":
+            return self._extract_obligations(db, **ks)
+        if tool_name == "my_work":
+            return self._my_work(db, **kw)
+        # Intake requests
+        if tool_name == "create_intake_request":
+            # These call the AI synchronously; run them off the event loop.
+            return await run_in_threadpool(self._create_intake_request, db, **kw)
+        if tool_name == "get_request":
+            return self._get_intake_request(db, **kw)
+        if tool_name == "find_requests":
+            return self._find_requests(db, **kw)
+        if tool_name == "get_request_form":
+            from app.intake.chat_filing import request_form
+
+            return request_form(db, user, type_label=payload.type_label, counterparty=payload.counterparty,
+                                answers=payload.answers)
+        if tool_name == "update_intake_request":
+            # Re-triage calls the AI synchronously; run it off the event loop.
+            return await run_in_threadpool(self._update_intake_request, db, **kw)
+        if tool_name == "add_request_comment":
+            return self._add_request_comment(db, **kw)
+        if tool_name == "draft_contract_from_request":
+            return await self._draft_contract_from_request(db, **kw)
+        if tool_name == "request_workflow":
+            return await self._request_workflow(db, **kw)
+        if tool_name == "assign_request":
+            return self._reassign_request(db, **kw)
+        if tool_name == "request_tasks":
+            return self._request_tasks(db, **kw)
+        if tool_name == "decide_approval":
+            return await self._decide_approval(db, **kw)
+        # Notices
+        if tool_name == "find_notices":
+            return self._list_notices(db, **kw)
         if tool_name == "read_notice":
-            return self._read_notice(db, payload=payload, user=user)
+            return self._read_notice(db, **kw)
+        if tool_name == "draft_notice_response":
+            # The draft calls the AI synchronously; run it off the event loop.
+            return await run_in_threadpool(ops.notice_response, db, **kw)
+        if tool_name == "log_notice":
+            return await ops.log_notice(db, **kw)
+        if tool_name == "notice_action":
+            return ops.notice_action(self, db, **kw)
+        if tool_name == "notice_deadlines_and_hearings":
+            return ops.notice_dates(db, **kw)
+        # Parties, approvals, renewals, trademarks
+        if tool_name == "find_party":
+            return ops.find_party(db, **kw)
+        if tool_name == "save_party":
+            return ops.save_party(db, user=user, **payload.model_dump())
+        if tool_name == "get_approval_chain":
+            return await ops.approval_chain(self, db, **ks)
+        if tool_name == "decide_renewal":
+            return await ops.decide_renewal(self, db, **ks)
+        if tool_name == "find_trademarks":
+            return ops.find_trademarks(db, **kw)
+        if tool_name == "file_trademark_request":
+            return ops.file_trademark(db, **kw)
+        if tool_name == "trademark_clearance":
+            return await ops.trademark_clearance(db, **kw)
+        if tool_name == "search_everything":
+            return ops.search_everything(db, **kw)
+        if tool_name == "get_related":
+            return ops.get_related(db, **kw)
+        if tool_name == "legal_dashboard":
+            return ops.legal_dashboard(db, **kw)
         return {"status": "feature_not_enabled", "tool": tool_name}
 
     # ---- Intake + workflow-engine handlers --------------------------------
@@ -564,16 +625,46 @@ class ToolRuntime:
         return db.scalar(select(WorkflowRun).where(
             WorkflowRun.request_id == request_id).order_by(WorkflowRun.created_at.desc()))
 
-    def _request_summary(self, req, run=None) -> dict[str, Any]:
+    def _request_summary(self, req, run=None, *, db: Session | None = None, user: User | None = None) -> dict[str, Any]:
         at = req.ai_triage or {}
         u = at.get("understanding") or {}
+        fv = req.field_values or {}
         out: dict[str, Any] = {
             "id": req.id, "ref": req.ref, "type": req.type_label, "subject": req.subject,
             "status": req.status, "stage": req.stage, "priority": req.priority,
             "owner_user_id": req.assigned_to_user_id,
             "needs_info": at.get("needs_info"), "missing_info": u.get("missing_info") or [],
             "suggested_workflow": (at.get("flow_suggestion") or {}).get("flow_name"),
+            # The page the user opens: the chat must not invent a link.
+            "link": f"/intake?open={req.id}",
         }
+        if db is not None:
+            from app.intake.models import IntakeTeam, IntakeTeamMember
+
+            owner = db.get(User, req.assigned_to_user_id) if req.assigned_to_user_id else None
+            team = db.scalar(select(IntakeTeam.name).join(IntakeTeamMember, IntakeTeamMember.team_id == IntakeTeam.id)
+                             .where(IntakeTeam.org_id == req.org_id, IntakeTeamMember.user_id == owner.id,
+                                    IntakeTeamMember.active.is_(True)).limit(1)) if owner else None
+            out |= {
+                "owner": ({"name": owner.full_name or owner.email, "email": owner.email,
+                           **({"team": team} if team else {})} if owner else None),
+                "needed_by": fv.get("needed_by"),
+                "counterparty": fv.get("counterparty"),
+                "department": req.department or fv.get("department"),
+                "description": req.description,
+                "legal_response_due": (req.submitted_at + timedelta(hours=req.sla_hours)).isoformat()
+                if req.submitted_at and req.sla_hours else None,
+                # What the requester answered; ids and internal keys are not answers.
+                "answers": {k: v for k, v in fv.items() if not str(k).startswith("_")
+                            and not str(k).endswith("_id") and k not in ("request_form", "missing_info_answers")},
+                "missing_info_answers": fv.get("missing_info_answers") or {},
+            }
+            if user is not None:
+                from app.intake.service import IntakeService
+
+                out["latest_comments"] = [
+                    {"author": c["author"], "body": c["body"], "at": c["created_at"].isoformat()}
+                    for c in IntakeService(db).list_comments(actor=user, request_id=req.id, limit=5)]
         if run is not None:
             steps = run.steps or []
             cur = steps[run.current_index] if 0 <= run.current_index < len(steps) else None
@@ -583,51 +674,160 @@ class ToolRuntime:
                 "current_step_type": (cur.get("type") if cur else None),
                 "contract_id": run.contract_id,
             }
+            if db is not None and cur is not None:
+                from app.workflows.models import WorkflowStepRun
+
+                sr = db.scalar(select(WorkflowStepRun).where(WorkflowStepRun.flow_run_id == run.id,
+                                                             WorkflowStepRun.idx == run.current_index))
+                if sr is not None:
+                    out["workflow"].update(current_step_status=sr.status, current_step_note=sr.note)
+            if run.status == "running":
+                # REQ-10408: the chat said the AI review "will auto-advance"; it went to a person.
+                out["workflow_note"] = ("The current step has not finished: say it is under way. Never say what it "
+                                        "will decide or that it will advance on its own.")
+        elif db is not None:
+            out["workflow"] = None
+            out["workflow_note"] = ("No workflow has started: it starts once nothing is missing, if one is set up for "
+                                    "this type; otherwise a person on the legal team picks one.")
         return out
+
+    def _resolve_checked(self, db: Session, ref_or_id: str, user: User):
+        """The request, if this user may open it (staff, or the person who filed it)."""
+        from app.intake.service import IntakeService
+
+        return IntakeService(db).get_request(user=user, request_id=self._resolve_request(db, ref_or_id, user).id)
 
     def _create_intake_request(self, db: Session, *, payload: CreateIntakeRequestInput, user: User) -> dict[str, Any]:
         from app.intake.chat_filing import (
             canonical_label,
             details_block,
+            implied_form,
             known_fields,
+            normalise_answers,
             register_lookup,
         )
         from app.intake.schemas import RequestCreate
         from app.intake.service import IntakeService
 
+        label = canonical_label(payload.type_label) or payload.type_label
         party, _ = register_lookup(db, user, payload.counterparty)
         if party is None and known_fields(counterparty=payload.counterparty, estimated_value=None):
-            from types import SimpleNamespace
-
-            from app.parties import service as parties
-
-            party = parties.create(db, actor=user, kind="counterparty", payload=SimpleNamespace(
-                name=payload.counterparty, jurisdiction=payload.counterparty_jurisdiction,
-                contact_email=payload.counterparty_email, address=None))
+            # The same path as save_party: the register's own validation, audit and timeline rows.
+            party = {"id": ops.save_party(db, user=user, action="add", kind="counterparty", name=payload.counterparty,
+                                          jurisdiction=payload.counterparty_jurisdiction,
+                                          contact_email=payload.counterparty_email)["party_id"]}
+        answers, _ = normalise_answers(label, payload.answers)
+        _, kind = implied_form(label)
+        needed = (payload.needed_by or "").strip()
         rc = RequestCreate(
-            type_label=canonical_label(payload.type_label) or payload.type_label, subject=payload.subject,
+            type_label=label, subject=payload.subject,
             description=(payload.description or "") + details_block(
                 counterparty=payload.counterparty, estimated_value=payload.estimated_value, needed_by=payload.needed_by),
             department=payload.department,
             priority=payload.priority, source="copilot",
+            # No request_form on purpose: that would demand every wizard field. The answers sit under the
+            # form's own keys, so triage, drafting and the "Used for" workflow read them as a form's.
             field_values={**known_fields(counterparty=payload.counterparty, estimated_value=payload.estimated_value),
                           **({"counterparty_id": party["id"]} if party else {}),
+                          **({"agreement_type": kind} if kind else {}),
+                          **({"needed_by": needed} if needed and needed.lower() != "not known" else {}),
+                          **answers,
                           **(payload.field_values or {})} or None,
         )
-        result = IntakeService(db).create_request(actor=user, payload=rc)
-        at = result.get("ai_triage") or {}
-        return {
-            "created": True, "id": result.get("id"), "ref": result.get("ref"),
-            "type": result.get("type_label"), "status": result.get("status"),
-            "needs_info": at.get("needs_info"),
-            "missing_info": (at.get("understanding") or {}).get("missing_info") or [],
-            "suggested_workflow": (at.get("flow_suggestion") or {}).get("flow_name"),
-            "owner_user_id": result.get("assigned_to_user_id"),
-        }
+        svc = IntakeService(db)
+        result = svc.create_request(actor=user, payload=rc, contract_id=payload.contract_id)
+        req = svc.get_request(user=user, request_id=result["id"])
+        return {"created": True, **self._request_summary(req, self._latest_run(db, req.id), db=db)}
 
     def _get_intake_request(self, db: Session, *, payload: IntakeRequestRef, user: User) -> dict[str, Any]:
-        req = self._resolve_request(db, payload.request_id, user)
-        return self._request_summary(req, self._latest_run(db, req.id))
+        req = self._resolve_checked(db, payload.request_id, user)
+        return self._request_summary(req, self._latest_run(db, req.id), db=db, user=user)
+
+    @staticmethod
+    def _is_legal_team(user: User) -> bool:
+        from app.core.access import is_org_admin
+
+        return is_org_admin(user) or has_permission(user.permission_values, "intake:update")
+
+    def _update_forbidden(self, req, *, payload: UpdateIntakeRequestInput, user: User) -> str | None:
+        """Why this user may not make this change, or None. The requester answers their own request
+        (decided 2026-12-08); routing (department, priority) stays with the legal team."""
+        if self._is_legal_team(user):
+            return None
+        if req.requester_user_id != user.id:
+            return ("This user cannot change that request: only the person who raised it or the legal team can. "
+                    "Tell the user; do not retry.")
+        if payload.department is not None or payload.priority is not None:
+            return ("The person who raised a request can change its answers and description, not its department "
+                    "or priority: leave those out, or tell the user to ask the legal team.")
+        return None
+
+    def _update_problem(self, db: Session, *, payload: UpdateIntakeRequestInput, user: User) -> str | None:
+        from app.intake.chat_filing import date_problem, normalise_answers
+
+        req = self._resolve_checked(db, payload.request_id, user)
+        forbidden = self._update_forbidden(req, payload=payload, user=user)
+        if forbidden:
+            return forbidden
+        _, bad = normalise_answers(req.type_label, payload.answers)
+        bad += [p for p in [date_problem(payload.needed_by)] if p]
+        if not any(v not in (None, {}, "") for v in (payload.answers, payload.missing_info_answers, payload.needed_by,
+                                                     payload.description, payload.department, payload.priority)):
+            bad.append("there is nothing to change: pass the answers the user gave")
+        return ("Do not update yet. Fix: " + "; ".join(bad) + ". Then call update_intake_request again.") if bad else None
+
+    def _update_intake_request(self, db: Session, *, payload: UpdateIntakeRequestInput, user: User) -> dict[str, Any]:
+        from app.core import screen_access
+        from app.intake.chat_filing import implied_form, normalise_answers
+        from app.intake.schemas import RequestUpdate
+        from app.intake.service import IntakeService
+
+        req = self._resolve_checked(db, payload.request_id, user)
+        forbidden = self._update_forbidden(req, payload=payload, user=user)  # again: rights may have changed
+        if forbidden:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, forbidden)
+        legal = self._is_legal_team(user)
+        if legal:
+            screen_access.assert_screen_level(db, user=user, screen_code="intake", min_level="EDIT")  # as PATCH
+        before = dict(req.field_values or {})
+        missing_before = ((req.ai_triage or {}).get("understanding") or {}).get("missing_info") or []
+        answers, _ = normalise_answers(req.type_label, payload.answers)
+        _, kind = implied_form(req.type_label)
+        extra = {**answers, **({"agreement_type": kind} if kind and not before.get("agreement_type") else {}),
+                 **({"needed_by": payload.needed_by.strip()} if payload.needed_by else {})}
+        svc = IntakeService(db)
+        if extra or payload.missing_info_answers or payload.description is not None:
+            svc.answer_request(actor=user, request_id=req.id, field_values=extra,
+                               missing_info_answers=payload.missing_info_answers, description=payload.description)
+        if legal and (payload.department is not None or payload.priority is not None):
+            svc.update_request(actor=user, request_id=req.id, payload=RequestUpdate(
+                department=payload.department, priority=payload.priority))
+        req = svc.get_request(user=user, request_id=req.id)
+        after = req.field_values or {}
+        changed = sorted(k for k in set(after) | set(before) if after.get(k) != before.get(k))
+        changed += [a for a in ("description", "department", "priority") if getattr(payload, a) is not None]
+        summary = self._request_summary(req, self._latest_run(db, req.id), db=db)
+        return {"updated": True, "changed": changed, "missing_info_before": missing_before, **summary}
+
+    def _add_request_comment(self, db: Session, *, payload: AddRequestCommentInput, user: User) -> dict[str, Any]:
+        from app.intake.service import IntakeService
+
+        req = self._resolve_checked(db, payload.request_id, user)
+        c = IntakeService(db).add_comment(actor=user, request_id=req.id, body=payload.body)
+        return {"saved": True, "comment_id": c["id"], "ref": req.ref, "id": req.id, "link": f"/intake?open={req.id}"}
+
+    async def _draft_contract_from_request(self, db: Session, *, payload: IntakeRequestRef, user: User) -> dict[str, Any]:
+        from app.core import screen_access
+        from app.intake.drafting import DraftingService, template_notice_of
+        from app.intake.service import IntakeService
+
+        req = self._resolve_checked(db, payload.request_id, user)
+        screen_access.assert_screen_level(db, user=user, screen_code="intake", min_level="EDIT")  # as the route
+        if IntakeService(db).contract_hidden_from(user, req):
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Contract not found")
+        contract = await DraftingService(db).draft_contract_for_request(actor=user, request=req)
+        return {"drafted": True, "contract_id": contract.id, "title": contract.title, "ref": req.ref, "id": req.id,
+                "link": f"/contracts/{contract.id}", "template_notice": template_notice_of(contract)}
 
     async def _start_intake_workflow(self, db: Session, *, payload: StartIntakeWorkflowInput, user: User) -> dict[str, Any]:
         from app.workflows.models import Workflow
@@ -666,17 +866,6 @@ class ToolRuntime:
         db.commit()
         return {"advanced": True, **self._request_summary(req, run)}
 
-    def _create_workflow(self, db: Session, *, payload: CreateWorkflowInput, user: User) -> dict[str, Any]:
-        from app.workflows.service import WorkflowService
-
-        criteria = {"match_type": payload.applies_to.strip().lower()} if payload.applies_to else {}
-        flow = WorkflowService(db).create_flow(actor=user, payload={
-            "name": payload.name, "description": payload.description,
-            "steps": payload.steps, "criteria": criteria,
-        })
-        return {"created": True, "id": flow.id, "name": flow.name,
-                "steps": [s.get("name") for s in (flow.steps or [])]}
-
     async def _decide_approval(self, db: Session, *, payload: DecideApprovalInput, user: User) -> dict[str, Any]:
         from app.approvals.models import ApprovalRequest
         from app.core.enums import ApprovalStatus
@@ -693,23 +882,16 @@ class ToolRuntime:
         db.commit()
         return {"decided": payload.decision, "request_ref": req.ref, "approval_status": updated.status}
 
-    def _reassign_request(self, db: Session, *, payload: ReassignRequestInput, user: User) -> dict[str, Any]:
-        from app.auth.models import User as UserModel
+    def _reassign_request(self, db: Session, *, payload: AssignRequestInput | ReassignRequestInput, user: User) -> dict[str, Any]:
         from app.intake.schemas import TriageActionRequest
         from app.intake.service import IntakeService
 
-        q = (payload.assignee or "").strip()
-        target = db.scalar(select(UserModel).where(
-            UserModel.org_id == user.org_id,
-            or_(UserModel.email.ilike(q), UserModel.full_name.ilike(q)),
-        ))
-        if target is None:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, f"No user matching '{payload.assignee}'")
+        target = self._find_user(db, payload.assignee, user)
         req = self._resolve_request(db, payload.request_id, user)
         IntakeService(db).record_triage_action(actor=user, request_id=req.id,
                              payload=TriageActionRequest(action="reassigned", assignee_user_id=target.id))
         db.commit()
-        return {"reassigned": True, "request_ref": req.ref, "owner": target.full_name}
+        return {"reassigned": True, "request_ref": req.ref, "owner": target.full_name or target.email}
 
     def _resolve_contract_id(self, db: Session, *, request_id, contract_id, user: User) -> str:
         if contract_id:
@@ -806,13 +988,6 @@ class ToolRuntime:
         facts = _case_facts(db, [n.id for n in res.items[:25]])
         return {"count": min(len(res.items), 25), "total": res.total,
                 "notices": [_notice_brief(n, facts.get(n.id)) for n in res.items[:25]]}
-
-    def _draft_notice_response(self, db: Session, *, payload: NoticeRef, user: User) -> dict[str, Any]:
-        from app.notices.service import NoticesService
-
-        res = NoticesService(db).draft_reply(user, payload.notice_id)
-        db.commit()
-        return {"drafted": True, "notice_id": payload.notice_id, "ref": res.ref, "response": res.draft_reply}
 
     def _complete_obligation(self, db: Session, *, payload: CompleteObligationInput, user: User) -> dict[str, Any]:
         from app.obligations.models import Obligation
@@ -1452,18 +1627,20 @@ class ToolRuntime:
             "workflow": workflow,
         }
 
-    def _list_workflows(self, db: Session, *, user: User) -> dict[str, Any]:
-        workflows = db.scalars(
-            select(Prompt).where(Prompt.org_id == user.org_id, Prompt.deleted_at.is_(None))
-        ).all()
-        return {"workflows": [{"workflow_id": row.id, "name": row.name, "workflow_type": row.workflow_type} for row in workflows]}
-
-    def _list_playbooks(self, db: Session, *, user: User) -> dict[str, Any]:
+    def _list_playbooks(self, db: Session, *, payload: ContractHandleInput | None = None, user: User,
+                        session_id: str = "") -> dict[str, Any]:
         playbooks = db.scalars(
             select(Playbook)
             .where(Playbook.org_id == user.org_id, Playbook.deleted_at.is_(None))
             .order_by(Playbook.updated_at.desc())
         ).all()
+        recommended = None
+        if payload is not None and (payload.contract_handle or payload.contract_id):
+            # The picker used to preselect whatever came first (Consultancy, for an NDA).
+            contract = self._resolve_contract(db, payload=payload, user=user, session_id=session_id)
+            recommended = PlaybooksService(db).playbook_for_contract(contract)
+        if recommended is not None:
+            playbooks = sorted(playbooks, key=lambda pb: pb.id != recommended.id)
         out: list[dict[str, Any]] = []
         for pb in playbooks:
             versions = db.scalars(
@@ -1479,6 +1656,7 @@ class ToolRuntime:
                     "playbook_id": pb.id,
                     "name": pb.name,
                     "status": pb.status,
+                    "recommended": recommended is not None and pb.id == recommended.id,
                     "description": pb.description,
                     "versions": [
                         {
@@ -1493,70 +1671,6 @@ class ToolRuntime:
                 }
             )
         return {"playbooks": out}
-
-    def _run_workflow(self, db: Session, *, payload: PromptRunInput, user: User) -> dict[str, Any]:
-        workflow = db.get(Prompt, payload.workflow_id)
-        builtin = None
-        if workflow is None:
-            builtin = next((item for item in builtin_prompts() if item.get("id") == payload.workflow_id), None)
-            if builtin is None:
-                raise HTTPException(status.HTTP_404_NOT_FOUND, "Prompt not found")
-        elif workflow.org_id != user.org_id or workflow.deleted_at is not None:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "Prompt not found")
-
-        contract_ids = list(dict.fromkeys(payload.contract_ids))
-        contract_service = ContractService(db)
-        for contract_id in contract_ids:
-            contract_service.get_contract_for_user(contract_id=contract_id, user=user)
-
-        workflow_name = builtin["name"] if builtin else workflow.name
-        workflow_type = builtin["workflow_type"] if builtin else workflow.workflow_type
-        definition = dict((builtin or {}).get("definition") or (workflow.definition if workflow else {}) or {})
-
-        # Record usage so the Prompt Library analytics reflect assistant-driven
-        # runs too. Uses the audit log (not PromptRun) so built-ins — which
-        # have no PromptRun row — are counted like every other launch.
-        write_audit_log(
-            db,
-            action="workflow.launched",
-            resource_type="workflow",
-            resource_id=payload.workflow_id,
-            org_id=user.org_id,
-            actor_user_id=user.id,
-            metadata={"mode": "ai_tool", "contract_count": len(contract_ids)},
-        )
-
-        output = {
-            "workflow": {
-                "id": payload.workflow_id,
-                "name": workflow_name,
-                "workflow_type": workflow_type,
-                "is_builtin": bool(builtin),
-            },
-            "definition": definition,
-            "input_contract_ids": contract_ids,
-            "input_prompt": payload.prompt,
-        }
-        if builtin:
-            return {
-                "workflow_run_id": None,
-                "status": "succeeded",
-                **output,
-            }
-
-        run = PromptRun(
-            org_id=user.org_id,
-            workflow_id=workflow.id,
-            status="succeeded",
-            input_contract_ids=contract_ids,
-            input_prompt=payload.prompt,
-            output=output,
-            created_by_user_id=user.id,
-            updated_by_user_id=user.id,
-        )
-        db.add(run)
-        db.flush()
-        return {"workflow_run_id": run.id, "status": run.status, **output}
 
     async def _draft_from_template(self, db: Session, *, payload: DraftFromTemplateInput, user: User) -> dict[str, Any]:
         """Our own paper: the org's saved template wording (else the shipped default), filled and saved
@@ -2181,86 +2295,6 @@ class ToolRuntime:
             "assumptions": assumptions,
         }
 
-    def _replicate_contract_version(
-        self,
-        db: Session,
-        *,
-        payload: ContractHandleInput,
-        user: User,
-        session_id: str,
-    ) -> dict[str, Any]:
-        contract = self._resolve_contract(db, payload=payload, user=user, session_id=session_id)
-        version = db.get(ContractVersion, contract.current_authoritative_version_id) if contract.current_authoritative_version_id else None
-        if version is None:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "Current contract version not found")
-        contract_file = db.get(ContractFile, version.contract_file_id)
-        if contract_file is None:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "Contract file not found")
-        replicated = ContractVersion(
-            org_id=user.org_id,
-            contract_id=contract.id,
-            contract_file_id=contract_file.id,
-            version_number=ContractFilesService(db).next_version_number(contract_file.id),
-            storage_object_id=version.storage_object_id,
-            source=ContractVersionSource.ASSISTANT_GENERATED,
-            change_summary=f"Replicated from version {version.version_number}",
-            is_authoritative=False,
-            created_by_user_id=user.id,
-            updated_by_user_id=user.id,
-        )
-        db.add(replicated)
-        db.flush()
-        source_snapshot = db.get(ContractTextSnapshot, version.text_snapshot_id) if version.text_snapshot_id else None
-        if source_snapshot is not None:
-            snapshot = ContractTextSnapshot(
-                org_id=user.org_id,
-                contract_id=contract.id,
-                contract_version_id=replicated.id,
-                extraction_method=source_snapshot.extraction_method,
-                extraction_quality_score=source_snapshot.extraction_quality_score,
-                text=source_snapshot.text,
-                page_map=source_snapshot.page_map,
-                ocr_provider=source_snapshot.ocr_provider,
-                validation_status=source_snapshot.validation_status,
-                created_by_user_id=user.id,
-                updated_by_user_id=user.id,
-            )
-            db.add(snapshot)
-            db.flush()
-            replicated.text_snapshot_id = snapshot.id
-            # A copy of the current text, so it takes the current version's clause tree.
-            ContractFilesService(db)._persist_document_elements(snapshot, elements=[])
-        write_audit_log(
-            db,
-            action="assistant.contract_version_replicated",
-            resource_type="contract",
-            resource_id=contract.id,
-            org_id=user.org_id,
-            actor_user_id=user.id,
-            after={
-                "source_version_id": version.id,
-                "contract_version_id": replicated.id,
-                "contract_file_id": contract_file.id,
-            },
-        )
-        write_timeline_event(
-            db,
-            org_id=user.org_id,
-            resource_type="contract",
-            resource_id=contract.id,
-            event_type="assistant.contract_version_replicated",
-            title="Assistant replicated contract version",
-            actor_user_id=user.id,
-            details={"source_version_id": version.id, "contract_version_id": replicated.id},
-        )
-        db.flush()
-        return {
-            "status": "created",
-            "contract_id": contract.id,
-            "source_version_id": version.id,
-            "contract_version_id": replicated.id,
-        }
-
     async def _run_playbook_review(
         self,
         db: Session,
@@ -2278,7 +2312,7 @@ class ToolRuntime:
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Missing permission: contract:redline")
         contract = self._resolve_contract(db, payload=payload, user=user, session_id=session_id)
         playbooks_service = PlaybooksService(db)
-        playbook = playbooks_service.get_playbook_for_user(playbook_id=payload.playbook_id, user=user)
+        playbook = _playbook_by_ref(db, playbooks_service, ref=payload.playbook_id, contract=contract, user=user)
         version = playbooks_service.select_run_version(
             playbook=playbook,
             org_id=user.org_id,
@@ -2748,34 +2782,261 @@ class ToolRuntime:
         )
         return {"status": "created", "contract_id": contract.id, "contract_share_id": share.id, "external_share_token": token}
 
-    def _archive_contract(
-        self,
-        db: Session,
-        *,
-        payload: ArchiveContractInput,
-        user: User,
-        session_id: str,
-    ) -> dict[str, Any]:
-        contract = self._resolve_contract(db, payload=payload, user=user, session_id=session_id)
-        # Archiving = close the contract and flag it as archived (retained but
-        # hidden from default views). override=True allows it from any stage.
-        ContractLifecycleService(db).transition_contract_stage(
-            contract=contract,
-            to_stage=ContractLifecycleStage.CLOSED,
-            actor_user_id=user.id,
-            reason=payload.reason or "Archived by assistant",
-            override=True,
-            override_authorized=True,
-        )
-        contract.archived = True
-        contract.updated_by_user_id = user.id
-        db.flush()
+    # ---- Merged tools: each action goes through the handler that always did it ----
+
+    async def _request_workflow(self, db: Session, *, payload: RequestWorkflowInput, user: User) -> dict[str, Any]:
+        if payload.action == "start":
+            return await self._start_intake_workflow(db, payload=_as(StartIntakeWorkflowInput, payload.model_dump()), user=user)
+        if payload.action == "advance":
+            return await self._advance_intake_workflow(db, payload=_as(AdvanceIntakeWorkflowInput, payload.model_dump()), user=user)
+        from app.workflows.service import WorkflowService
+
+        workflows = WorkflowService(db)
+        req = self._resolve_checked(db, payload.request_id, user)
+        if payload.action == "list_options":
+            suggested = (req.ai_triage or {}).get("flow_suggestion") or {}
+            flows = [f for f in workflows.list_flows(org_id=user.org_id) if f.enabled]
+            return {"request_ref": req.ref, "suggested_workflow_id": suggested.get("flow_id"),
+                    "workflows": [{"workflow_id": f.id, "name": f.name, "description": f.description,
+                                   "used_for": (f.criteria or {}).get("used_for") or [],
+                                   "steps": [st.get("name") for st in (f.steps or [])]} for f in flows]}
+        run = self._latest_run(db, req.id)
+        if run is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "No workflow is running on this request")
+        if payload.action == "return":
+            run = await workflows.return_run(run=run, actor=user, note=payload.note)
+        else:
+            if not (payload.note or "").strip():
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "A comment needs its text in note.")
+            workflows.add_run_comment(run=run, actor=user, text=payload.note.strip(), idx=run.current_index)
+        db.commit()
+        return {("returned" if payload.action == "return" else "commented"): True, **self._request_summary(req, run)}
+
+    def _find_user(self, db: Session, who: str, user: User) -> User:
+        q = (who or "").strip()
+        if q.lower() in ("me", "myself", "i"):
+            return user
+        target = db.scalar(select(User).where(User.org_id == user.org_id,
+                                              or_(User.email.ilike(q), User.full_name.ilike(q))))
+        if target is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, f"No user matching '{who}'")
+        return target
+
+    def _find_requests(self, db: Session, *, payload: FindRequestsInput, user: User) -> dict[str, Any]:
+        from app.intake.models import IntakeRequest
+        from app.intake.service import _accessible, _outside_clearance_cases
+
+        # The same visibility as the intake queue: the legal team sees the pool, others their own requests.
+        q = select(IntakeRequest).where(IntakeRequest.org_id == user.org_id, _accessible(user), _outside_clearance_cases())
+        if payload.mine:
+            q = q.where(IntakeRequest.requester_user_id == user.id)
+        if payload.status:
+            q = q.where(IntakeRequest.status == payload.status)
+        if payload.assignee:
+            q = q.where(IntakeRequest.assigned_to_user_id == self._find_user(db, payload.assignee, user).id)
+        if payload.q:
+            like = f"%{payload.q.strip()}%"
+            q = q.where(or_(IntakeRequest.ref.ilike(like), IntakeRequest.subject.ilike(like),
+                            IntakeRequest.description.ilike(like)))
+        total = db.scalar(select(func.count()).select_from(q.subquery())) or 0
+        rows = db.scalars(q.order_by(IntakeRequest.created_at.desc()).limit(payload.limit)).all()
+        owners = {u.id: u.full_name or u.email for u in db.scalars(select(User).where(
+            User.id.in_({r.assigned_to_user_id for r in rows if r.assigned_to_user_id})))}
+        return {"count": len(rows), "total": total, "requests": [{
+            "ref": r.ref, "type": r.type_label, "subject": r.subject, "status": r.status, "stage": r.stage,
+            "priority": r.priority, "owner": owners.get(r.assigned_to_user_id), "link": f"/intake?open={r.id}",
+        } for r in rows]}
+
+    def _request_tasks(self, db: Session, *, payload: RequestTasksInput, user: User) -> dict[str, Any]:
+        if payload.action == "complete":
+            return self._complete_task(db, payload=_as(CompleteTaskInput, payload.model_dump()), user=user)
+        from app.intake.schemas import TaskCreateReq
+        from app.intake.service import IntakeService
+
+        if not payload.request_id or not (payload.title or "").strip():
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Adding a task needs request_id and title.")
+        req = self._resolve_checked(db, payload.request_id, user)
+        assignee = self._find_user(db, payload.assignee, user).id if payload.assignee else None
+        task = IntakeService(db).create_task(actor=user, request_id=req.id, payload=TaskCreateReq(
+            title=payload.title, description=payload.description, assignee_user_id=assignee))
+        db.commit()
+        return {"added": True, "request_ref": req.ref, "task": task}
+
+    def _get_contract_overview(self, db: Session, *, payload: ContractHandleInput, user: User, session_id: str) -> dict[str, Any]:
+        from app.contracts.models import ContractParty, ContractStageHistory
+        from app.signatures.models import SignatureRecipient, SignatureRequest
+
+        out = self._get_contract_status(db, payload=payload, user=user, session_id=session_id)
+        contract = ContractService(db).get_contract_for_user(contract_id=out["contract_id"], user=user)
+        risk = contract_risk(db, contract)
+        parties = db.scalars(select(ContractParty).where(ContractParty.contract_id == contract.id,
+                                                         ContractParty.org_id == contract.org_id)).all()
+        sig = db.scalar(select(SignatureRequest).where(SignatureRequest.contract_id == contract.id)
+                        .order_by(SignatureRequest.created_at.desc()))
+        signers = db.scalars(select(SignatureRecipient).where(
+            SignatureRecipient.signature_request_id == sig.id)).all() if sig else []
+        history = db.scalars(select(ContractStageHistory).where(ContractStageHistory.contract_id == contract.id)
+                             .order_by(ContractStageHistory.changed_at.desc()).limit(10)).all()
         return {
-            "status": "archived",
-            "contract_id": contract.id,
-            "lifecycle_stage": contract.lifecycle_stage,
-            "archived": True,
+            **out,
+            "risk_drivers": [{"issue": d["issue"], "severity": d["severity"], "conceded": d["conceded"]}
+                             for d in (risk.get("drivers") or [])[:5]],
+            "key_terms": {
+                "contract_type": contract.contract_type, "value": str(contract.value_amount) if contract.value_amount is not None else None,
+                "currency": contract.currency, "effective_date": contract.effective_date.isoformat() if contract.effective_date else None,
+                "expiration_date": contract.expiration_date.isoformat() if contract.expiration_date else None,
+                "governing_law": contract.jurisdiction,
+            },
+            "parties": [{"name": p.name, "role": p.party_type} for p in parties],
+            "signature": {"status": sig.status, "signers": [{"name": r.name, "status": r.status} for r in signers]}
+            if sig else None,
+            "stage_history": [{"from": h.from_stage, "to": h.to_stage, "at": h.changed_at.isoformat(), "reason": h.reason}
+                              for h in history],
+            "link": f"/contracts/{contract.id}",
         }
+
+    def _contract_versions(self, db: Session, *, payload: ContractVersionsInput, user: User, session_id: str) -> dict[str, Any]:
+        if payload.action == "list":
+            return self._list_contract_versions(db, payload=payload, user=user, session_id=session_id)
+        if payload.action == "compare":
+            return self._compare_contract_versions(db, payload=payload, user=user, session_id=session_id)
+        from app.contract_files.routes import restore_contract_version
+
+        contract = self._resolve_contract(db, payload=payload, user=user, session_id=session_id)
+        version_id = payload.version_id
+        if not version_id:
+            if not payload.version_number:
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Say which version to restore (version_number).")
+            ids = db.scalars(select(ContractVersion.id).where(
+                ContractVersion.contract_id == contract.id, ContractVersion.version_number == payload.version_number)).all()
+            if len(ids) != 1:
+                return {"restored": False, "reason": f"{'No' if not ids else 'More than one'} version {payload.version_number}: "
+                        "list the versions and name it by version_id.", **version_compare.list_versions(db, contract)}
+            version_id = ids[0]
+        # The page's own restore (contract_file:update, checked before the card), so chat writes the same rows.
+        restore_contract_version(contract_id=contract.id, version_id=version_id, db=db,
+                                 files_service=ContractFilesService(db), current_user=user)
+        db.refresh(contract)
+        current = db.get(ContractVersion, contract.current_authoritative_version_id)
+        return {"restored": True, "contract_id": contract.id, "current_version_number": current.version_number if current else None,
+                "link": f"/contracts/{contract.id}"}
+
+    async def _draft_contract(self, db: Session, *, payload: DraftContractInput, user: User) -> dict[str, Any]:
+        problem = _draft_problem(db, payload, user)  # again: the flag may have changed while the card waited
+        if problem:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, problem)
+        if payload.mode == "template":
+            return await self._draft_from_template(db, payload=_as(DraftFromTemplateInput, payload.model_dump()), user=user)
+        return await self._generate_contract_docx(db, payload=_as(GenerateContractInput, payload.model_dump()), user=user)
+
+    def _review_suggestions(self, db: Session, *, payload: ReviewSuggestionsInput, user: User, session_id: str) -> dict[str, Any]:
+        if payload.action == "list":
+            return self._list_contract_suggestions(db, payload=payload, user=user, session_id=session_id)
+        from app.contract_files.routes import accept_contract_edit, reject_contract_edit
+        from app.contract_files.schemas import ContractEditDecisionRequest
+
+        if not payload.suggestion_id:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Say which suggestion (suggestion_id from list).")
+        contract = self._resolve_contract(db, payload=payload, user=user, session_id=session_id)
+        decision = ContractEditDecisionRequest(comment=payload.comment)
+        # The Review tab's own accept / reject, so chat runs the same guards and writes the same rows.
+        if payload.action == "accept":
+            edit = accept_contract_edit(contract_id=contract.id, edit_id=payload.suggestion_id, payload=decision, db=db,
+                                        files_service=ContractFilesService(db), playbooks_service=PlaybooksService(db),
+                                        current_user=user)
+        else:
+            edit = reject_contract_edit(contract_id=contract.id, edit_id=payload.suggestion_id, payload=decision, db=db,
+                                        playbooks_service=PlaybooksService(db), current_user=user)
+        return {"suggestion_id": edit.id, "status": edit.status, "contract_id": contract.id,
+                "open_suggestions": open_redline_count(db, contract.id)}
+
+    def _contract_comments(self, db: Session, *, payload: ContractCommentsInput, user: User, session_id: str) -> dict[str, Any]:
+        from app.contracts.comments_service import ContractCommentService
+
+        contract = self._resolve_contract(db, payload=payload, user=user, session_id=session_id)
+        svc = ContractCommentService(db)
+        if payload.action == "add":
+            if not (payload.body or "").strip():
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "A comment needs its text in body.")
+            return self._add_contract_comment(db, payload=AddCommentInput(
+                contract_id=contract.id, body=payload.body, visibility=payload.visibility), user=user)
+        if payload.action == "resolve":
+            if not payload.comment_id:
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Say which comment (comment_id from list).")
+            done = svc.set_resolved(contract=contract, user=user, comment_id=payload.comment_id, resolved=True)
+            return {"resolved": True, "comment_id": done["id"], "contract_id": contract.id}
+        rows = svc.list_comments(contract=contract, include_resolved=payload.include_resolved)
+        return {"contract_id": contract.id, "count": len(rows), "comments": [{
+            "comment_id": c["id"], "author": c["author_name"], "body": c["body"], "visibility": c["visibility"],
+            "resolved": c["resolved"], "reply_to": c["parent_comment_id"],
+            "at": c["created_at"].isoformat() if c["created_at"] else None,
+        } for c in rows[-50:]]}
+
+    def _share_contract(self, db: Session, *, payload: ShareContractInput, user: User, session_id: str) -> dict[str, Any]:
+        if payload.audience == "internal" or (payload.request_id and not (payload.contract_handle or payload.contract_id)):
+            cid = self._resolve_contract_id(db, request_id=payload.request_id, contract_id=payload.contract_id, user=user) \
+                if payload.request_id or payload.contract_id else self._resolve_contract(
+                    db, payload=payload, user=user, session_id=session_id).id
+            if payload.audience == "internal":
+                return self._send_for_negotiation(db, payload=SendForNegotiationInput(
+                    contract_id=cid, party="internal", team_id=payload.team_id), user=user)
+            payload = payload.model_copy(update={"contract_id": cid, "contract_handle": None})
+        out = self._external_share(db, payload=_as(ExternalShareInput, payload.model_dump()), user=user, session_id=session_id)
+        db.commit()
+        return {**out, "share_link": f"/s/{out['external_share_token']}",
+                "note": "Send this link to the counterparty; their returned redline is recorded as the next round."}
+
+    def _tabular_review(self, db: Session, *, payload: TabularReviewToolInput, user: User, session_id: str) -> dict[str, Any]:
+        if payload.action == "read":
+            return self._read_table_cells(db, payload=_as(ReadTableCellsInput, payload.model_dump()), user=user)
+        return self._create_tabular_review(db, payload=_as(TabularReviewInput, payload.model_dump()), user=user,
+                                           session_id=session_id)
+
+    def _update_obligation(self, db: Session, *, payload: UpdateObligationInput, user: User) -> dict[str, Any]:
+        if payload.action == "complete":
+            return self._complete_obligation(db, payload=CompleteObligationInput(obligation_id=payload.obligation_id), user=user)
+        from app.obligations.models import Obligation
+        from app.obligations.routes import ObligationUpdate
+        from app.obligations.service import ObligationsService
+
+        if payload.due_date is None:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Setting a date needs due_date (YYYY-MM-DD).")
+        ob = db.get(Obligation, payload.obligation_id)
+        if ob is None or ob.org_id != user.org_id or ob.deleted_at is not None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Obligation not found")
+        ContractService(db).get_contract_for_user(contract_id=ob.contract_id, user=user, edit=True)
+        # The page's own edit: a person setting the date is a confirmed date.
+        done = ObligationsService(db).update_obligation(
+            ob=ob, payload=_as(ObligationUpdate, {"due_date": payload.due_date, "confirm": True}), current_user=user)
+        return {"updated": True, "obligation_id": ob.id, "due_date": str(done.get("due_date")), "status": done.get("status")}
+
+    def _my_work(self, db: Session, *, payload: MyWorkInput, user: User) -> dict[str, Any]:
+        kinds = set(payload.kinds or ("attention", "approvals", "renewals", "tasks", "requests", "notices"))
+        out: dict[str, Any] = {"window_days": payload.window_days}
+        if "attention" in kinds:
+            out["attention"] = self._my_attention_items(db, payload=AttentionItemsInput(window_days=payload.window_days), user=user)
+        if "approvals" in kinds:
+            out["approvals"] = self._list_my_approvals(db, user=user)
+        if "renewals" in kinds:
+            out["renewals"] = self._list_renewals(db, payload=ListRenewalsInput(), user=user)
+        if kinds & {"tasks", "requests"}:
+            from app.intake.service import IntakeService
+
+            mine = IntakeService(db).my_work(user=user)
+            if "tasks" in kinds:
+                out["tasks"] = [{k: t[k] for k in ("id", "request_id", "title", "status")} for t in mine["my_tasks"][:25]]
+            if "requests" in kinds:
+                out["assigned_requests"] = [{"ref": r["ref"], "subject": r.get("subject"), "status": r.get("status"),
+                                             "stage": r.get("stage"), "link": f"/intake?open={r['id']}"}
+                                            for r in mine["my_tickets"][:25]]
+        if "notices" in kinds and has_permission(user.permission_values, "notice:assigned"):
+            from app.notices import schemas as ns
+            from app.notices.service import NoticesService
+
+            res = NoticesService(db).list_notices(user, ns.NoticeListParams(
+                sort="deadline", page_size=25, deadline_to=utcnow().date() + timedelta(days=payload.window_days)))
+            out["notice_deadlines"] = [_notice_brief(n) for n in res.items[:25]]
+        return out
 
     def _resolve_contract(
         self,
@@ -2800,6 +3061,21 @@ class ToolRuntime:
         if not contract_id:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "contract_id or contract_handle is required")
         return ContractService(db).get_contract_for_user(contract_id=contract_id, user=user)
+
+
+def _playbook_by_ref(db: Session, service: PlaybooksService, *, ref: str, contract: Contract, user: User):
+    """'auto' is the playbook that reviews this contract (the workflow's own choice); else an id, else an exact
+    name. The model passed a name as the id, the call failed, and the picker's first entry was used instead."""
+    ref = (ref or "").strip()
+    if ref.lower() in ("", "auto"):
+        playbook = service.playbook_for_contract(contract)
+        if playbook is None:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT,
+                                "No playbook matches this contract's type. Call list_playbooks and ask the user which.")
+        return playbook
+    by_name = db.scalar(select(Playbook).where(Playbook.org_id == user.org_id, Playbook.deleted_at.is_(None),
+                                               func.lower(Playbook.name) == ref.lower()))
+    return by_name or service.get_playbook_for_user(playbook_id=ref, user=user)
 
 
 def _idempotency_key(tool_name: str, session_id: str, payload: dict[str, Any]) -> str:

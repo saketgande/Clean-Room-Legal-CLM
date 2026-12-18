@@ -44,10 +44,13 @@ def test_walled_viewer_gets_no_contract_on_every_payload_but_a_clear_viewer_does
     c, r = _tied(w)
     for name, text in _payloads(w, api, w.staff, r).items():
         assert c.id in text and c.title in text, name  # clear viewer: shown as before
+    # The contract's stage travels with its title (the list shows a signed request as Active).
+    assert api(w.staff, r.id, "").json()["contract_stage"] == c.lifecycle_stage
 
     w.wall(c, w.staff)
     detail = api(w.staff, r.id, "").json()
     assert detail["contract_id"] is None and detail["contract_title"] is None
+    assert detail["contract_stage"] is None
     for name, text in _payloads(w, api, w.staff, r).items():
         assert c.id not in text and c.title not in text, name
     assert r.id in _payloads(w, api, w.staff, r)["list"]  # the request itself is still there
@@ -62,6 +65,7 @@ def test_viewer_without_contract_read_or_access_gets_null(w, api):
     for u in (no_read, stranger):
         body = api(u, r.id, "").json()
         assert body["contract_id"] is None and body["contract_title"] is None
+        assert body["contract_stage"] is None
         assert c.title not in json.dumps(body)
 
 

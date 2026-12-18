@@ -16,11 +16,12 @@ import { HttpError } from "@/lib/api";
 const h = vi.hoisted(() => ({
   notify: vi.fn(),
   permissions: ["contract:redline", "playbook:run"] as string[],
+  userId: undefined as string | undefined,
   // The stage bar is left out of every test except the one that reads a skipped step's note off it.
   stageBar: false,
   // When true the stage bar is replaced by a marker, so a test can count how many bars the page draws.
   stageMarker: false,
-  intakeApi: { get: vi.fn(), documents: vi.fn(), handoffs: vi.fn(), activity: vi.fn(), counterparty: vi.fn(), requestSummary: vi.fn(), assignees: vi.fn(), approvalChain: vi.fn(), approvalSummary: vi.fn(), teams: vi.fn(), draftContract: vi.fn(), forms: vi.fn(), update: vi.fn() },
+  intakeApi: { get: vi.fn(), documents: vi.fn(), handoffs: vi.fn(), activity: vi.fn(), counterparty: vi.fn(), requestSummary: vi.fn(), assignees: vi.fn(), approvalChain: vi.fn(), approvalSummary: vi.fn(), teams: vi.fn(), draftContract: vi.fn(), forms: vi.fn(), update: vi.fn(), comments: vi.fn(), addComment: vi.fn(), answer: vi.fn() },
   workflowsApi: { runForRequest: vi.fn(), lifecycle: vi.fn(), listFlows: vi.fn(), refreshRun: vi.fn(), retryReview: vi.fn(), completeStep: vi.fn(), startFlow: vi.fn(), returnStep: vi.fn() },
   contractsApi: { risk: vi.fn(), deviations: vi.fn(), reviewStatus: vi.fn() },
   brainApi: { ask: vi.fn() },
@@ -29,7 +30,7 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/endpoints", () => ({ intakeApi: h.intakeApi, workflowsApi: h.workflowsApi, contractsApi: h.contractsApi, brainApi: h.brainApi, approvalsApi: h.approvalsApi, obligationsApi: h.obligationsApi }));
-vi.mock("@/lib/auth", () => ({ useAuth: () => ({ user: { full_name: "Legal One", permissions: h.permissions } }) }));
+vi.mock("@/lib/auth", () => ({ useAuth: () => ({ user: { id: h.userId, full_name: "Legal One", permissions: h.permissions } }) }));
 vi.mock("@/components/toast", () => ({ useToast: () => ({ notify: h.notify }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 vi.mock("./_negotiation-panel", () => ({ NegotiationPanel: () => null }));
@@ -104,6 +105,7 @@ const headings = (el: Element) => [...el.querySelectorAll(":scope > .card > .ch 
 beforeEach(() => {
   vi.resetAllMocks();
   h.permissions = ["contract:redline", "playbook:run"];
+  h.userId = undefined;
   h.stageBar = false;
   h.stageMarker = false;
   h.intakeApi.get.mockResolvedValue(request);
@@ -117,6 +119,7 @@ beforeEach(() => {
   h.intakeApi.approvalSummary.mockResolvedValue({ request_id: "q-1", contract_id: "c-1", approval_request_id: "a-1", profile: "general", fields: [], open_risk: { critical: 0, high: 0 } });
   h.intakeApi.teams.mockResolvedValue([]);
   h.intakeApi.forms.mockResolvedValue(FORMS);
+  h.intakeApi.comments.mockResolvedValue([]);
   h.workflowsApi.runForRequest.mockResolvedValue(stuckRun());
   h.workflowsApi.lifecycle.mockResolvedValue({});
   h.workflowsApi.listFlows.mockResolvedValue([]);
@@ -1301,5 +1304,62 @@ describe("Retry on the request page's Active stage", () => {
     await waitFor(() => expect(keysOf(invalidate).map((k) => JSON.stringify(k))).toContain(JSON.stringify(["lifecycle-rows", "q-1"])));
     // The refusal sits under this stage's list (the page has other alerts, so look for it by its text).
     expect(await screen.findByText(/already read for this version/)).toHaveAttribute("role", "alert");
+  });
+});
+
+// Filing from Ask Aegis (2026-12-08): the page showed the 24-hour SLA as "Due date" when the requester said
+// Friday, had nowhere to comment before a workflow ran, and listed missing info nobody could answer.
+describe("a chat request with no workflow yet", () => {
+  const chatRequest = (over: Partial<IntakeRequest> = {}) => ({
+    ...request, contract_id: null, created_at: "2026-12-08T10:00:00Z", sla_hours: 24,
+    field_values: { needed_by: "2026-12-11", agreement_type: "NDA" },
+    ai_triage: { needs_info: true, understanding: { missing_info: ["Which paper"] } }, ...over,
+  }) as unknown as IntakeRequest;
+
+  beforeEach(() => {
+    h.intakeApi.get.mockResolvedValue(chatRequest());
+    h.workflowsApi.runForRequest.mockResolvedValue(null);
+  });
+
+  it("shows the requester's needed-by date apart from Legal's response clock", async () => {
+    mount();
+    const kpi = await screen.findByRole("button", { name: /Needed by/ });
+    expect(kpi).toHaveTextContent(new Date("2026-12-11T12:00:00").toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" }));
+    expect(kpi).toHaveTextContent("Legal response due");
+    expect(screen.queryByText("Due date")).not.toBeInTheDocument();
+  });
+
+  it("lists the request's own comments and posts a new one to the request", async () => {
+    h.intakeApi.comments.mockResolvedValue([{ id: "c1", request_id: "q-1", body: "Mutual, our template", visibility: "internal", author_user_id: "u-9", author: "Asha", created_at: "2026-12-08T10:05:00Z" }]);
+    h.intakeApi.addComment.mockResolvedValue({ id: "c2" });
+    mount();
+    fireEvent.click(await screen.findByRole("tab", { name: /Comments/ }));
+    expect(await screen.findByText("Mutual, our template")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Add a comment or question"), { target: { value: "Any update?" } });
+    fireEvent.click(screen.getByRole("button", { name: "Post" }));
+    await waitFor(() => expect(h.intakeApi.addComment).toHaveBeenCalledWith("q-1", "Any update?"));
+  });
+
+  it("saves answers to the missing info through the answers route, which merges them", async () => {
+    h.intakeApi.answer.mockResolvedValue(chatRequest({ ai_triage: { needs_info: false, understanding: { missing_info: [] } } } as Partial<IntakeRequest>));
+    mount();
+    fireEvent.click(await screen.findByRole("button", { name: "Answer these" }));
+    fireEvent.change(screen.getByLabelText("Answer: Which paper"), { target: { value: "Our template" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save answers" }));
+    await waitFor(() => expect(h.intakeApi.answer).toHaveBeenCalledWith("q-1", { missing_info_answers: { "Which paper": "Our template" } }));
+    expect(h.intakeApi.update).not.toHaveBeenCalled();
+  });
+
+  it("offers the requester the answer box on their own request, without edit rights", async () => {
+    h.userId = "u-9"; // the request's requester_user_id
+    mount(false);
+    expect(await screen.findByRole("button", { name: "Answer these" })).toBeInTheDocument();
+  });
+
+  it("does not offer it to someone else without edit rights", async () => {
+    h.userId = "u-other";
+    mount(false);
+    await screen.findByRole("button", { name: /Needed by/ });
+    expect(screen.queryByRole("button", { name: "Answer these" })).not.toBeInTheDocument();
   });
 });
