@@ -386,6 +386,9 @@ class Settings(BaseSettings):
     search_provider_api_key: str | None = None
     search_provider_timeout_seconds: float = 5.0
     mock_serper: bool = True
+    # Masks profane/abusive web (Serper) trademark results until the user reveals them.
+    # Must stay on in production (no LLM guardrail covers web search output).
+    trademark_web_masking_enabled: bool = True
 
     trademark_internal_search_top_k: int = 10
     trademark_internal_search_timeout_seconds: float = 5.0
@@ -474,6 +477,9 @@ def validate_runtime_settings(settings: Settings) -> None:
     # on them is noise that still looks like a real embedding.
     if settings.allow_mock_embeddings:
         problems.append("disable ALLOW_MOCK_EMBEDDINGS (writes meaningless vectors)")
+    # Web search output bypasses the LLM guardrails; this mask is the only profanity screen for it.
+    if not settings.trademark_web_masking_enabled:
+        problems.append("enable TRADEMARK_WEB_MASKING_ENABLED (web results would show profanity unmasked)")
     # With the editor on, this secret is all that makes a save callback
     # trustworthy; the local default is published in docker-compose.override.yml.
     if settings.onlyoffice_url and (

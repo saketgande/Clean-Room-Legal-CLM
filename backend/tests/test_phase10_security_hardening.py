@@ -160,6 +160,7 @@ def test_runtime_settings_accepts_a_correctly_locked_down_production_config():
         mock_signa=False,
         mock_tmsearch=False,
         mock_serper=False,
+        trademark_web_masking_enabled=True,
         # Gate stays at its default (off) so no key is needed; conftest's env must not leak in.
         mock_ecourts=False,
         court_sync_enabled=False,
@@ -257,6 +258,14 @@ def test_court_sync_on_without_a_key_refused_in_production():
     with pytest.raises(RuntimeError, match="ECOURTS_API_KEY"):
         validate_runtime_settings(_prod_settings(court_sync_enabled=True, ecourts_api_key=None, **mail))
     validate_runtime_settings(_prod_settings(court_sync_enabled=True, ecourts_api_key="k", **mail))
+
+
+def test_trademark_web_masking_off_refused_in_production_but_fine_in_dev():
+    mail = dict(resend_api_key="re_test_key", resend_from_email="legal@clm.acme.test")
+    with pytest.raises(RuntimeError, match="TRADEMARK_WEB_MASKING_ENABLED"):
+        validate_runtime_settings(_prod_settings(trademark_web_masking_enabled=False, **mail))
+    validate_runtime_settings(_prod_settings(trademark_web_masking_enabled=True, **mail))
+    validate_runtime_settings(Settings(environment="local", trademark_web_masking_enabled=False))
 
 
 def test_non_https_ecourts_base_url_refused_in_production():

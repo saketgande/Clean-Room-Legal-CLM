@@ -1,7 +1,8 @@
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Request, Response, UploadFile, status
 
 from app.core.config import settings
 from app.core.deps import require_permission, require_screen_level
+from app.core.rate_limit import limiter
 from app.trademarks.dependencies import get_trademarks_service
 from app.trademarks.schemas import (
     ClassSuggestionRequest,
@@ -19,6 +20,8 @@ from app.trademarks.schemas import (
     PortfolioDigestResponse,
     PortfolioRenewalsResponse,
     PortfolioStatsResponse,
+    RevealWebResultsRequest,
+    RevealWebResultsResponse,
     SearchSimilarRequest,
     SearchSimilarResponse,
     TrademarkCreate,
@@ -134,6 +137,26 @@ def search_similar(
     service: TrademarksService = Depends(get_trademarks_service),
 ):
     return service.search_similar(user=current_user, request=payload)
+
+
+@router.post("/search-similar/{query_id}/reveal", response_model=RevealWebResultsResponse)
+@limiter.limit("30/minute")
+def reveal_web_results(
+    query_id: str,
+    payload: RevealWebResultsRequest,
+    request: Request,
+    response: Response,
+    current_user=Depends(require_permission("trademark:search")),
+    _screen=Depends(_TRADEMARKS_VIEW),
+    service: TrademarksService = Depends(get_trademarks_service),
+):
+    """Reveal web results hidden by the offensive-language screen (audited)."""
+    return service.reveal_web_results(
+        user=current_user,
+        query_id=query_id,
+        indexes=payload.indexes,
+        request_id=getattr(request.state, "request_id", None),
+    )
 
 
 @router.post("/documents/upload", response_model=UploadDocumentResponse)

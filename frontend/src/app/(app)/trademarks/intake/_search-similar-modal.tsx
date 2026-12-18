@@ -4,11 +4,18 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { trademarksApi } from "@/lib/endpoints";
 import { Badge, Button, Card, MessageBar, Modal, Table, TD, TH, THead, TR } from "@/components/ui";
 import { useToast } from "@/components/toast";
+import { HttpError } from "@/lib/api";
+import { EyeOff } from "lucide-react";
 import type {
+  HiddenWebResult,
   SearchSimilarRequest,
   SearchSimilarResponse,
   TrademarkRiskLevel,
 } from "@/lib/types";
+
+function isHiddenResult(r: Record<string, unknown>): r is Record<string, unknown> & HiddenWebResult {
+  return r.hidden === true && typeof r.index === "number";
+}
 
 interface ExplanationState {
   loading: boolean;
@@ -160,6 +167,10 @@ export function SearchSimilarModal({
   const [generatedAt] = useState(() => new Date());
   const [explanations, setExplanations] = useState<Record<string, ExplanationState>>({});
   const reportRef = useRef<HTMLDivElement>(null);
+  // Revealed web results, keyed by their original index. Local to this open modal only.
+  const [revealed, setRevealed] = useState<Record<number, Record<string, unknown>>>({});
+  const [revealing, setRevealing] = useState<number | "all" | null>(null);
+  const [revealGone, setRevealGone] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -247,6 +258,35 @@ export function SearchSimilarModal({
     }
   }
 
+  async function revealResults(indexes: number[] | null) {
+    if (!response) return;
+    setRevealing(indexes && indexes.length === 1 ? indexes[0] : "all");
+    try {
+      const r = await trademarksApi.revealWebResults(response.query_id, indexes);
+      setRevealed((prev) => {
+        const next = { ...prev };
+        for (const item of r.results) next[item.index] = { ...item };
+        return next;
+      });
+    } catch (e) {
+      if (e instanceof HttpError && e.status === 404) {
+        setRevealGone(true);
+      } else {
+        notify("Could not show the result. Try again.", "error");
+      }
+    } finally {
+      setRevealing(null);
+    }
+  }
+
+  function hideResult(index: number) {
+    setRevealed((prev) => {
+      const next = { ...prev };
+      delete next[index];
+      return next;
+    });
+  }
+
   async function explainConflict(sourceKey: string, index: number, item: Record<string, unknown>) {
     const key = `${sourceKey}-${index}`;
     const desc = describeItem(sourceKey, item);
@@ -323,6 +363,10 @@ export function SearchSimilarModal({
           {SOURCE_ORDER.map((sourceKey) => {
             const source = response.sources[sourceKey];
             if (!source) return null;
+            const stillHidden =
+              sourceKey === "web_search"
+                ? source.results.filter((r) => isHiddenResult(r) && !revealed[r.index])
+                : [];
             return (
               <Card key={sourceKey} className="p-0">
                 <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2.5">
@@ -333,6 +377,38 @@ export function SearchSimilarModal({
                     {source.status.replace("_", " ")}
                   </Badge>
                 </div>
+                {sourceKey === "web_search" && (
+                  <>
+                    {stillHidden.length > 0 && (
+                      <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-warning-subtle px-4 py-2 text-[12.5px] text-slate-700">
+                        <span className="inline-flex items-center gap-1.5">
+                          <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                          {stillHidden.length === 1 ? "1 result hidden" : `${stillHidden.length} results hidden`}
+                        </span>
+                        {stillHidden.length > 1 && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            loading={revealing === "all"}
+                            onClick={() => revealResults(null)}
+                          >
+                            View all
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                    {source.screening_failed && (
+                      <p className="border-b border-slate-200 bg-warning-subtle px-4 py-2 text-[12.5px] text-slate-700">
+                        These results could not be screened and are hidden.
+                      </p>
+                    )}
+                    {revealGone && (
+                      <p role="alert" className="border-b border-slate-200 bg-danger-subtle px-4 py-2 text-[12.5px] text-slate-700">
+                        This result is no longer available. Run the search again.
+                      </p>
+                    )}
+                  </>
+                )}
                 {source.status !== "complete" ? (
                   <p className="px-4 py-3 text-[13px] text-slate-500">
                     {source.error_message ?? "Not available for this search."}
@@ -352,7 +428,31 @@ export function SearchSimilarModal({
                     </THead>
                     <tbody>
                       {source.results.map((item, i) => {
-                        const desc = describeItem(sourceKey, item);
+                        if (sourceKey === "web_search" && isHiddenResult(item) && !revealed[item.index]) {
+                          return (
+                            <TR key={`${sourceKey}-${i}`}>
+                              <TD colSpan={4} className="text-slate-500">
+                                <span className="inline-flex items-center gap-1.5">
+                                  <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                                  This result may contain offensive language
+                                </span>
+                              </TD>
+                              <TD>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  loading={revealing === item.index}
+                                  onClick={() => revealResults([item.index])}
+                                >
+                                  View
+                                </Button>
+                              </TD>
+                            </TR>
+                          );
+                        }
+                        const revealedItem =
+                          sourceKey === "web_search" && isHiddenResult(item) ? revealed[item.index] : undefined;
+                        const desc = describeItem(sourceKey, revealedItem ?? item);
                         const key = `${sourceKey}-${i}`;
                         const explanation = explanations[key];
                         return (
@@ -365,6 +465,11 @@ export function SearchSimilarModal({
                                 <Badge tone={riskTone(desc.risk)}>{(desc.risk ?? "context_only").replace("_", " ")}</Badge>
                               </TD>
                               <TD>
+                                {revealedItem && isHiddenResult(item) && (
+                                  <Button variant="outline" size="sm" onClick={() => hideResult(item.index)}>
+                                    Hide
+                                  </Button>
+                                )}
                                 {sourceKey !== "web_search" && (
                                   <Button
                                     variant="outline"
@@ -488,7 +593,7 @@ export function SearchSimilarModal({
 
                     {source.status === "complete" && source.results.length > 0 && (
                       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, paddingLeft: 12 }}>
-                        {source.results.map((item, i) => {
+                        {source.results.filter((it) => !isHiddenResult(it)).map((item, i) => {
                           const info = describeItem(key, item);
                           return (
                             <div

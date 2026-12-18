@@ -141,6 +141,7 @@ import type {
   TrademarkCommentCreate,
   SearchSimilarRequest,
   SearchSimilarResponse,
+  RevealWebResultsResponse,
   UploadDocumentResponse,
   ExtractRequest,
   ExtractResponse,
@@ -1463,6 +1464,11 @@ export const trademarksApi = {
       method: "POST",
       body: payload,
     }),
+  revealWebResults: (queryId: string, indexes: number[] | null) =>
+    apiFetch<RevealWebResultsResponse>(
+      `/trademarks/search-similar/${queryId}/reveal`,
+      { method: "POST", body: { indexes } },
+    ),
   uploadDocument: (form: FormData) =>
     apiFetch<UploadDocumentResponse>("/trademarks/documents/upload", { form }),
   extractFields: (payload: ExtractRequest) =>

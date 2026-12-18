@@ -172,6 +172,12 @@ def logout(
         access_token_exp=access_exp,
         request_id=getattr(request.state, "request_id", None),
     )
+    try:
+        from app.trademarks.reveal_store import purge_user
+
+        purge_user(current_user.org_id, current_user.id)
+    except Exception:
+        logger.warning("could not purge trademark reveal stash on logout")
     _clear_refresh_cookie(response)
 
 

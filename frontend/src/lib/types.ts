@@ -1965,6 +1965,26 @@ export interface SourceResult {
   provider?: string | null;
   results: Record<string, unknown>[];
   error_message?: string | null;
+  hidden_count?: number;
+  screening_failed?: boolean;
+}
+
+export interface HiddenWebResult {
+  hidden: true;
+  index: number;
+  reason: "offensive_language";
+}
+
+export interface RevealedWebResult {
+  index: number;
+  title: string;
+  url: string;
+  snippet: string;
+}
+
+export interface RevealWebResultsResponse {
+  query_id: string;
+  results: RevealedWebResult[];
 }
 
 export interface SearchSummary {
