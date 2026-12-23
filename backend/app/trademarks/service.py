@@ -23,7 +23,9 @@ from app.intake.models import IntakeRequest
 from app.integrations.claude import ClaudeProvider
 from app.integrations.claude import claude_client as _default_claude_client
 from app.integrations.storage import StorageBackend, storage_service
+from app.trademarks import reveal_store
 from app.trademarks.clearance_service import CLEARANCE_MARKER_FIELD, TrademarkClearanceService
+from app.trademarks.content_filter import screen_result
 from app.trademarks.extracted_fields import find_jurisdiction, find_name
 from app.trademarks.extraction.field_capture import extract_generic_records
 from app.trademarks.extraction.vision import extract_journal_page
@@ -49,6 +51,8 @@ from app.trademarks.schemas import (
     PortfolioRenewalsResponse,
     PortfolioStatsResponse,
     RenewalCalendarEntry,
+    RevealedWebResult,
+    RevealWebResultsResponse,
     SearchSimilarRequest,
     SearchSimilarResponse,
     TrademarkCreate,
@@ -437,8 +441,73 @@ class TrademarksService:
 
     def search_similar(self, *, user: User, request: SearchSimilarRequest) -> SearchSimilarResponse:
         response = _search_similar(self.db, org_id=user.org_id, request=request, settings=default_settings)
+        if default_settings.trademark_web_masking_enabled:
+            self._mask_web_results(user=user, response=response)
         self.clearance.save_search_run(user=user, request=request, response=response)
         return response
+
+    @staticmethod
+    def _hidden_placeholder(index: int) -> dict:
+        return {"hidden": True, "index": index, "reason": "offensive_language"}
+
+    def _mask_web_results(self, *, user: User, response: SearchSimilarResponse) -> None:
+        """Replace offensive web results with text-free placeholders (in place) and
+        stash the originals for a later reveal. Fails closed: if screening or the
+        stash fails, every web result is hidden."""
+        web = response.sources.get("web_search")
+        if web is None or not web.results:
+            return
+        results = list(web.results)
+        originals: dict[int, dict] = {}
+        masked: list[dict] = []
+        try:
+            for position, item in enumerate(results):
+                title = str(item.get("title") or "")
+                snippet = str(item.get("snippet") or "")
+                url = str(item.get("url") or "")
+                if screen_result(title, snippet, url):
+                    originals[position] = {"title": title, "url": url, "snippet": snippet}
+                    masked.append(self._hidden_placeholder(position))
+                else:
+                    masked.append(item)
+            stash_ok = True
+            if originals:
+                stash_ok = reveal_store.stash(user.org_id, user.id, response.query_id, originals)
+            failed = not stash_ok
+        except Exception:
+            failed = True
+        if failed:
+            masked = [self._hidden_placeholder(i) for i in range(len(results))]
+        web.results = masked
+        web.hidden_count = sum(1 for item in masked if item.get("hidden") is True)
+        web.screening_failed = failed
+
+    def reveal_web_results(
+        self, *, user: User, query_id: str, indexes: list[int] | None, request_id: str | None = None
+    ) -> RevealWebResultsResponse:
+        try:
+            originals = reveal_store.fetch(user.org_id, user.id, query_id, indexes)
+        except reveal_store.UnknownIndexError as exc:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, "One or more requested results were not hidden for this search"
+            ) from exc
+        if originals is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "This result is no longer available. Run the search again.")
+        write_audit_log(
+            self.db,
+            action="trademark.web_result.reveal",
+            resource_type="trademark_search",
+            resource_id=query_id,
+            org_id=user.org_id,
+            actor_user_id=user.id,
+            request_id=request_id,
+            metadata={"revealed_count": len(originals)},
+        )
+        self.db.commit()
+        return RevealWebResultsResponse(
+            query_id=query_id,
+            results=[RevealedWebResult(index=i, **originals[i]) for i in sorted(originals)],
+        )
 
     # --- Document extraction pipeline -------------------------------------
 

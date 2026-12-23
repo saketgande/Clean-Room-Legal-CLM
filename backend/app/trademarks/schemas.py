@@ -259,6 +259,33 @@ class SourceResult(BaseModel):
     provider: str | None = None
     results: list[dict] = Field(default_factory=list)
     error_message: str | None = None
+    hidden_count: int = 0
+    screening_failed: bool = False
+
+
+class HiddenWebResult(BaseModel):
+    """Placeholder for a web result held back by the offensive-language screen.
+    Deliberately carries no title, url or snippet."""
+
+    hidden: Literal[True] = True
+    index: int
+    reason: Literal["offensive_language"] = "offensive_language"
+
+
+class RevealWebResultsRequest(BaseModel):
+    indexes: list[int] | None = None
+
+
+class RevealedWebResult(BaseModel):
+    index: int
+    title: str
+    url: str
+    snippet: str
+
+
+class RevealWebResultsResponse(BaseModel):
+    query_id: str
+    results: list[RevealedWebResult]
 
 
 class SearchSummary(BaseModel):

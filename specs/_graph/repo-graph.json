@@ -2245,6 +2245,12 @@
       "type": "calls"
     },
     {
+      "from": "endpoint_client_fn:trademarksApi.revealWebResults",
+      "matched": true,
+      "to": "endpoint:trademarks:POST:/trademarks/search-similar/{query_id}/reveal",
+      "type": "calls"
+    },
+    {
       "from": "endpoint_client_fn:trademarksApi.searchRun",
       "matched": false,
       "to": null,
@@ -4989,6 +4995,11 @@
     },
     {
       "from": "domain:backend:trademarks",
+      "to": "endpoint:trademarks:POST:/trademarks/search-similar/{query_id}/reveal",
+      "type": "contains"
+    },
+    {
+      "from": "domain:backend:trademarks",
       "to": "model:trademarks:DocumentExtract",
       "type": "contains"
     },
@@ -7470,22 +7481,22 @@
   "metadata": {
     "counts": {
       "celery_task": 5,
-      "domain_backend": 39,
+      "domain_backend": 38,
       "domain_frontend": 25,
-      "edges_total": 1332,
-      "endpoint": 417,
-      "endpoint_client_fn": 407,
+      "edges_total": 1334,
+      "endpoint": 418,
+      "endpoint_client_fn": 408,
       "endpoint_client_group": 38,
       "integration": 6,
       "migration": 110,
       "model": 112,
       "page": 53,
-      "schema": 400,
-      "ts_interface": 484,
+      "schema": 404,
+      "ts_interface": 487,
       "ui_primitive": 29
     },
-    "generated_at": "2026-12-17T09:13:26Z",
-    "git_head": "2c9e4a75652900dac2d63ca0222e62ca3dae58e3",
+    "generated_at": "2026-12-23T10:07:10Z",
+    "git_head": "5df2941efb44b069e39857cdec2f0b3cebe81df3",
     "warnings": [
       "93 frontend client call(s) did not match any backend endpoint by method+path",
       "endpoints.ts: courtApi.orderBlob has no apiFetch/apiDownload call",
@@ -7503,7 +7514,6 @@
       "no frontend Api group matched for backend domain 'analytics' (add an entry to specs/_graph/domain-aliases.json to resolve)",
       "no frontend Api group matched for backend domain 'contract_files' (add an entry to specs/_graph/domain-aliases.json to resolve)",
       "no frontend Api group matched for backend domain 'core' (add an entry to specs/_graph/domain-aliases.json to resolve)",
-      "no frontend Api group matched for backend domain 'docstudio' (add an entry to specs/_graph/domain-aliases.json to resolve)",
       "no frontend Api group matched for backend domain 'documents' (add an entry to specs/_graph/domain-aliases.json to resolve)",
       "no frontend Api group matched for backend domain 'integrations' (add an entry to specs/_graph/domain-aliases.json to resolve)",
       "no frontend Api group matched for backend domain 'observability' (add an entry to specs/_graph/domain-aliases.json to resolve)",
@@ -7738,16 +7748,6 @@
         "backend-dev"
       ],
       "path": "backend/app/debug",
-      "type": "domain_backend"
-    },
-    {
-      "files": [],
-      "id": "domain:backend:docstudio",
-      "name": "docstudio",
-      "owner_agents": [
-        "(none)"
-      ],
-      "path": "backend/app/docstudio",
       "type": "domain_backend"
     },
     {
@@ -12604,6 +12604,17 @@
       "type": "endpoint"
     },
     {
+      "domain": "trademarks",
+      "file": "backend/app/trademarks/routes.py",
+      "id": "endpoint:trademarks:POST:/trademarks/search-similar/{query_id}/reveal",
+      "method": "POST",
+      "path": "/trademarks/search-similar/{query_id}/reveal",
+      "permission": "trademark:search",
+      "request_model": "RevealWebResultsRequest",
+      "response_model": "RevealWebResultsResponse",
+      "type": "endpoint"
+    },
+    {
       "domain": "walls",
       "file": "backend/app/walls/routes.py",
       "id": "endpoint:walls:DELETE:/ethical-walls/{wall_id}",
@@ -16973,6 +16984,17 @@
     {
       "download": false,
       "group": "trademarksApi",
+      "http_method": "POST",
+      "id": "endpoint_client_fn:trademarksApi.revealWebResults",
+      "method_name": "revealWebResults",
+      "path_normalized": "/trademarks/search-similar/{param}/reveal",
+      "path_template": "/trademarks/search-similar/${queryId}/reveal",
+      "response_type": "RevealWebResultsResponse",
+      "type": "endpoint_client_fn"
+    },
+    {
+      "download": false,
+      "group": "trademarksApi",
       "http_method": "GET",
       "id": "endpoint_client_fn:trademarksApi.searchRun",
       "method_name": "searchRun",
@@ -17574,7 +17596,7 @@
     {
       "file": "frontend/src/lib/endpoints.ts",
       "id": "endpoint_client_group:trademarksApi",
-      "method_count": 33,
+      "method_count": 34,
       "name": "trademarksApi",
       "type": "endpoint_client_group"
     },
@@ -22012,6 +22034,7 @@
     },
     {
       "components": [
+        "_search-similar-modal.test.tsx",
         "_search-similar-modal.tsx"
       ],
       "domain": "trademarks",
@@ -24624,6 +24647,13 @@
     {
       "domain": "trademarks",
       "file": "backend/app/trademarks/schemas.py",
+      "id": "schema:trademarks:HiddenWebResult",
+      "name": "HiddenWebResult",
+      "type": "schema"
+    },
+    {
+      "domain": "trademarks",
+      "file": "backend/app/trademarks/schemas.py",
       "id": "schema:trademarks:IngestRequest",
       "name": "IngestRequest",
       "type": "schema"
@@ -24710,6 +24740,27 @@
       "file": "backend/app/trademarks/schemas.py",
       "id": "schema:trademarks:ResponseRequest",
       "name": "ResponseRequest",
+      "type": "schema"
+    },
+    {
+      "domain": "trademarks",
+      "file": "backend/app/trademarks/schemas.py",
+      "id": "schema:trademarks:RevealWebResultsRequest",
+      "name": "RevealWebResultsRequest",
+      "type": "schema"
+    },
+    {
+      "domain": "trademarks",
+      "file": "backend/app/trademarks/schemas.py",
+      "id": "schema:trademarks:RevealWebResultsResponse",
+      "name": "RevealWebResultsResponse",
+      "type": "schema"
+    },
+    {
+      "domain": "trademarks",
+      "file": "backend/app/trademarks/schemas.py",
+      "id": "schema:trademarks:RevealedWebResult",
+      "name": "RevealedWebResult",
       "type": "schema"
     },
     {
@@ -25998,6 +26049,12 @@
     },
     {
       "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:HiddenWebResult",
+      "name": "HiddenWebResult",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
       "id": "ts_interface:ID",
       "name": "ID",
       "type": "ts_interface"
@@ -27044,6 +27101,18 @@
       "file": "frontend/src/lib/types.ts",
       "id": "ts_interface:ResponseRecord",
       "name": "ResponseRecord",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:RevealWebResultsResponse",
+      "name": "RevealWebResultsResponse",
+      "type": "ts_interface"
+    },
+    {
+      "file": "frontend/src/lib/types.ts",
+      "id": "ts_interface:RevealedWebResult",
+      "name": "RevealedWebResult",
       "type": "ts_interface"
     },
     {

@@ -32,10 +32,11 @@ Owner agents: backend-dev, db-engineer
 - `POST /trademarks/integrations/test/{service_name}` -- permission: `trademark:integrations_manage` -- request: ? -- response: IntegrationTestResponse
 - `POST /trademarks/reports/digest/regenerate` -- permission: `trademark:read` -- request: ? -- response: PortfolioDigestResponse
 - `POST /trademarks/search-similar` -- permission: `trademark:search` -- request: SearchSimilarRequest -- response: SearchSimilarResponse
+- `POST /trademarks/search-similar/{query_id}/reveal` -- permission: `trademark:search` -- request: RevealWebResultsRequest -- response: RevealWebResultsResponse
 
 ## Schemas
 
-ActivityEntry, AwaitingAction, ClassSuggestionRequest, ClassSuggestionResponse, DashboardMetrics, DecisionRequest, DocumentExtractResult, ExplainConflictRequest, ExplainConflictResponse, ExtractRequest, ExtractResponse, ExtractedRecord, FieldDefinition, FilingRequest, IngestRequest, IngestResponse, IntakeSubmitRequest, IntegrationStatusEntry, IntegrationStatusResponse, IntegrationTestResponse, InternalPortfolioResult, PortfolioDigestResponse, PortfolioRenewalsResponse, PortfolioStatsResponse, PostFilingUpdateRequest, RenewalCalendarEntry, ResponseRequest, SearchRunUpdate, SearchSimilarRequest, SearchSimilarResponse, SearchSummary, SignaResult, SourceResult, TmSearchResult, TrademarkByRequest, TrademarkCase, TrademarkCreate, TrademarkFromIntakeRequest, TrademarkResponse, TrademarkSearchRunDetail, TrademarkSearchRunSummary, TrademarkSummary, TrademarkUpdate, UploadDocumentResponse, WebSearchResult
+ActivityEntry, AwaitingAction, ClassSuggestionRequest, ClassSuggestionResponse, DashboardMetrics, DecisionRequest, DocumentExtractResult, ExplainConflictRequest, ExplainConflictResponse, ExtractRequest, ExtractResponse, ExtractedRecord, FieldDefinition, FilingRequest, HiddenWebResult, IngestRequest, IngestResponse, IntakeSubmitRequest, IntegrationStatusEntry, IntegrationStatusResponse, IntegrationTestResponse, InternalPortfolioResult, PortfolioDigestResponse, PortfolioRenewalsResponse, PortfolioStatsResponse, PostFilingUpdateRequest, RenewalCalendarEntry, ResponseRequest, RevealWebResultsRequest, RevealWebResultsResponse, RevealedWebResult, SearchRunUpdate, SearchSimilarRequest, SearchSimilarResponse, SearchSummary, SignaResult, SourceResult, TmSearchResult, TrademarkByRequest, TrademarkCase, TrademarkCreate, TrademarkFromIntakeRequest, TrademarkResponse, TrademarkSearchRunDetail, TrademarkSearchRunSummary, TrademarkSummary, TrademarkUpdate, UploadDocumentResponse, WebSearchResult
 
 ## Migrations touching this domain (heuristic: table/domain name in filename)
 
@@ -78,6 +79,7 @@ Api group: `trademarksApi` (confidence: exact)
 - `trademarksApi.recordDecision()` -> `POST /trademarks/${id}/decision`
 - `trademarksApi.recordFiling()` -> `POST /trademarks/${id}/filing`
 - `trademarksApi.regenerateDigest()` -> `POST /trademarks/reports/digest/regenerate`
+- `trademarksApi.revealWebResults()` -> `POST /trademarks/search-similar/${queryId}/reveal`
 - `trademarksApi.searchRun()` -> `GET /trademarks/search-runs/${runId}`
 - `trademarksApi.searchRuns()` -> `GET /trademarks/${id}/search-runs`
 - `trademarksApi.searchSimilar()` -> `POST /trademarks/search-similar`
